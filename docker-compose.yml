@@ -13,8 +13,21 @@ services:
       - couchdb_data:/opt/couchdb/data
     restart: unless-stopped
 
+  postgres:
+    image: postgres:18
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: "rezero"
+      POSTGRES_PASSWORD: "rezero"
+      POSTGRES_DB: "rezero"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    restart: unless-stopped
+
 volumes:
   couchdb_data:
+  postgres_data:
 
 configs:
   couchdb_ini:
