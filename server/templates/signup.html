@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Create account - Re-zero{% endblock %}
+{% block content %}
+  <h1>Re-zero</h1>
+  <form class="auth-form" method="post" action="/signup">
+    {% if let Some(error) = error %}
+      <p class="form-error" role="alert">{{ error }}</p>
+    {% endif %}
+    <input id="username"
+           name="username"
+           type="text"
+           placeholder="Username"
+           value="{{ username }}"
+           autocomplete="username"
+           required
+           autofocus>
+    <input id="password"
+           name="password"
+           type="password"
+           placeholder="Password"
+           autocomplete="new-password"
+           required>
+    <input id="confirm-password"
+           name="confirm_password"
+           type="password"
+           placeholder="Confirm password"
+           autocomplete="new-password"
+           required>
+    <button class="button" type="submit">Create account</button>
+  </form>
+  <p>
+    <a href="/login">Already have an account? Sign in</a>
+  </p>
+{% endblock %}

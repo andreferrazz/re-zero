@@ -1,4 +1,10 @@
 mod assets;
+mod auth;
+mod routes;
+mod security;
+
+#[cfg(test)]
+mod http_tests;
 
 use std::env;
 
@@ -8,8 +14,9 @@ use axum::{
     Router,
     extract::State,
     http::StatusCode,
-    response::{Html, IntoResponse, Response},
-    routing::get,
+    middleware,
+    response::Response,
+    routing::{get, post},
 };
 use sqlx::postgres::{PgPool, PgPoolOptions};
 use tower_http::{
@@ -37,24 +44,44 @@ async fn main() -> anyhow::Result<()> {
         .await
         .context("migrations failed")?;
 
-    tracing::info!("asset version {}", assets::version());
+    let removed = auth::delete_expired_sessions(&pool)
+        .await
+        .context("could not delete expired sessions")?;
 
-    let app = Router::new()
+    tracing::info!("removed {removed} expired sessions");
+    tracing::info!("asset version {}", assets::version());
+    let app = app(pool, routes::account::signup_allowed());
+    let listener = tokio::net::TcpListener::bind(&bind_addr).await?;
+    tracing::info!("listening on http://{bind_addr}");
+    axum::serve(listener, app).await?;
+    Ok(())
+}
+
+fn app(pool: PgPool, allow_signup: bool) -> Router {
+    let mut app = Router::new()
         .route("/healthz", get(healthz))
         .route("/", get(index))
-        .fallback_service(ServeDir::new("static"))
+        .route(
+            "/login",
+            get(routes::account::login_page).post(routes::account::login),
+        )
+        .route("/logout", post(routes::account::logout));
+
+    if allow_signup {
+        app = app.route(
+            "/signup",
+            get(routes::account::signup_page).post(routes::account::signup),
+        );
+    }
+
+    app.fallback_service(ServeDir::new("static"))
+        .layer(middleware::from_fn(security::require_same_origin))
         .layer(
             TraceLayer::new_for_http()
                 .make_span_with(DefaultMakeSpan::new().level(Level::INFO))
                 .on_response(DefaultOnResponse::new().level(Level::INFO)),
         )
-        .with_state(pool);
-
-    let listener = tokio::net::TcpListener::bind(&bind_addr).await?;
-    tracing::info!("listening on http://{bind_addr}");
-    axum::serve(listener, app).await?;
-
-    Ok(())
+        .with_state(pool)
 }
 
 async fn healthz(State(pool): State<PgPool>) -> StatusCode {
@@ -67,21 +94,11 @@ async fn healthz(State(pool): State<PgPool>) -> StatusCode {
 #[derive(Template)]
 #[template(path = "index.html")]
 struct IndexPage {
-    message: &'static str,
+    username: String,
 }
 
-async fn index() -> Response {
-    render(IndexPage {
-        message: "Hello from <Askama>",
+async fn index(auth::CurrentUser(user): auth::CurrentUser) -> Response {
+    routes::render(IndexPage {
+        username: user.username,
     })
-}
-
-fn render(page: impl Template) -> Response {
-    match page.render() {
-        Ok(html) => Html(html).into_response(),
-        Err(err) => {
-            tracing::error!("template failed to render: {err}");
-            StatusCode::INTERNAL_SERVER_ERROR.into_response()
-        }
-    }
 }

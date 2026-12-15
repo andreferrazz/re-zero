@@ -1,5 +1,8 @@
 {% extends "base.html" %}
 {% block content %}
   <h1>Re-zero</h1>
-  <p>{{ message }}</p>
+  <p>Signed in as {{ username }}</p>
+  <form method="post" action="/logout">
+    <button class="button" type="submit">Log out</button>
+  </form>
 {% endblock %}
