@@ -1,18 +1,20 @@
 # Production: the app and its database, deployed together as one unit.
 # Local development uses the docker-compose.yml in the repository root.
+# The database service has a project-specific name because the app also joins
+# the proxy network shared with other projects, where a plain "db" could clash.
 services:
   app:
     build: .
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgres://rezero:${POSTGRES_PASSWORD}@db:5432/rezero
+      DATABASE_URL: postgres://rezero:${POSTGRES_PASSWORD}@rezero-db:5432/rezero
       ALLOW_SIGNUP: ${ALLOW_SIGNUP:-false}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
     depends_on:
-      db:
+      rezero-db:
         condition: service_healthy
 
-  db:
+  rezero-db:
     image: postgres:18
     restart: unless-stopped
     environment:
