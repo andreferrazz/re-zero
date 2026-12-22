@@ -4,7 +4,7 @@ use std::{
     sync::OnceLock,
 };
 
-const FILES: &[&str] = &["static/app.css"];
+const FILES: &[&str] = &["static/app.css", "static/htmx.min.js", "static/app.js"];
 
 static VERSION: OnceLock<String> = OnceLock::new();
 

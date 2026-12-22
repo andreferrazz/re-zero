@@ -158,16 +158,76 @@ button {
 	list-style: none;
 }
 
+/* A row is a fixed frame with a body that slides sideways under a finger.
+   The frame's colour and one icon show through where the body has moved. */
 .task-row {
+	position: relative;
+	overflow: hidden;
+	border-radius: var(--radius);
+	touch-action: pan-y;
+}
+
+.task-row-body {
+	position: relative;
+	z-index: 1;
 	display: flex;
 	align-items: center;
 	gap: 0.75rem;
 	padding: 0.5rem 0.75rem;
 	border-radius: var(--radius);
+	background: var(--bg);
+	transform: translateX(var(--swipe, 0px));
 }
 
-.task-row:hover {
+.task-row-body:hover {
 	background: var(--hover);
+}
+
+.task-row.is-settling .task-row-body {
+	transition: transform 300ms ease;
+}
+
+#active-tasks {
+	--swipe-right-color: var(--danger);
+	--swipe-right-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16'/%3E%3C/svg%3E");
+	--swipe-left-color: var(--primary);
+	--swipe-left-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z'/%3E%3C/svg%3E");
+}
+
+#dotted-tasks {
+	--swipe-right-color: var(--success);
+	--swipe-right-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 13l4 4L19 7'/%3E%3C/svg%3E");
+	--swipe-left-color: var(--warning);
+	--swipe-left-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 10h10a5 5 0 015 5v2M3 10l4-4M3 10l4 4'/%3E%3C/svg%3E");
+}
+
+.task-row[data-swiping='right'] {
+	background: var(--swipe-right-color);
+}
+
+.task-row[data-swiping='left'] {
+	background: var(--swipe-left-color);
+}
+
+.task-row[data-swiping]::before {
+	content: '';
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	width: 1.5rem;
+	background: #ffffff;
+	opacity: var(--swipe-progress, 0);
+	mask: center / contain no-repeat;
+}
+
+.task-row[data-swiping='right']::before {
+	left: 1.5rem;
+	mask-image: var(--swipe-right-icon);
+}
+
+.task-row[data-swiping='left']::before {
+	right: 1.5rem;
+	mask-image: var(--swipe-left-icon);
 }
 
 .task-text {
@@ -229,6 +289,26 @@ button {
 .task-actions {
 	display: flex;
 	gap: 0.25rem;
+}
+
+/* With a mouse, the buttons appear when the row is pointed at or has focus. */
+@media (hover: hover) {
+	.task-actions {
+		opacity: 0;
+	}
+
+	.task-row-body:hover .task-actions,
+	.task-row-body:focus-within .task-actions {
+		opacity: 1;
+	}
+}
+
+/* On touch screens swipe replaces the buttons. The js class is set by
+   app.js, so without JavaScript the buttons stay. */
+@media (hover: none) {
+	.js .task-actions {
+		display: none;
+	}
 }
 
 .edit-form {

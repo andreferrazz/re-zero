@@ -1,5 +1,6 @@
 mod assets;
 mod auth;
+mod linkify;
 mod routes;
 mod security;
 mod tasks;

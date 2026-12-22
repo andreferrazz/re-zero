@@ -1,0 +1,100 @@
+<div id="lists" hx-target="this" hx-swap="outerHTML">
+  {% if !dotted.is_empty() %}
+    <section class="dotted">
+      <div class="list-header">
+        <h2 class="list-heading">Dotted tasks</h2>
+        <form method="post" action="/tasks/undot-all" hx-post="/tasks/undot-all">
+          <button class="link-button" type="submit">Undot all</button>
+        </form>
+      </div>
+      <ul id="dotted-tasks" class="task-list">
+        {% for task in dotted %}
+          <li class="task-row">
+            <div class="task-row-body">
+              <form method="post"
+                    action="/tasks/{{ task.id }}/undot"
+                    hx-post="/tasks/{{ task.id }}/undot">
+                <button class="dot-button is-dotted" type="submit" title="Undot this task"></button>
+              </form>
+              {% if self.is_editing(task) %}
+                <form class="edit-form"
+                      method="post"
+                      action="/tasks/{{ task.id }}/reenter"
+                      hx-post="/tasks/{{ task.id }}/reenter">
+                  <input name="text"
+                         type="text"
+                         value="{{ task.text }}"
+                         autocomplete="off"
+                         autofocus>
+                  <button class="action-button" type="submit">Save</button>
+                  <a class="action-button" href="/" hx-get="/">Cancel</a>
+                </form>
+              {% else %}
+                <span class="task-text">{{ crate::linkify::linkify(task.text)|safe }}</span>
+                <div class="task-actions">
+                  <form method="post"
+                        action="/tasks/{{ task.id }}/complete"
+                        hx-post="/tasks/{{ task.id }}/complete"
+                        data-swipe="right">
+                    <button class="action-button is-success" type="submit" title="Mark as done">Done</button>
+                  </form>
+                  <a class="action-button"
+                     href="/tasks/{{ task.id }}/edit"
+                     hx-get="/tasks/{{ task.id }}/edit"
+                     data-swipe="left"
+                     title="Re-enter with new text">Re-enter</a>
+                </div>
+              {% endif %}
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+  {% if active.is_empty() %}
+    <p class="empty">No tasks yet. Add one above.</p>
+  {% else %}
+    <ul id="active-tasks" class="task-list">
+      {% for task in active %}
+        <li class="task-row">
+          <div class="task-row-body">
+            <form method="post"
+                  action="/tasks/{{ task.id }}/dot"
+                  hx-post="/tasks/{{ task.id }}/dot">
+              <button class="dot-button" type="submit" title="Dot this task"></button>
+            </form>
+            {% if self.is_editing(task) %}
+              <form class="edit-form"
+                    method="post"
+                    action="/tasks/{{ task.id }}/rephrase"
+                    hx-post="/tasks/{{ task.id }}/rephrase">
+                <input name="text"
+                       type="text"
+                       value="{{ task.text }}"
+                       autocomplete="off"
+                       autofocus>
+                <button class="action-button" type="submit">Save</button>
+                <a class="action-button" href="/" hx-get="/">Cancel</a>
+              </form>
+            {% else %}
+              <span class="task-text">{{ crate::linkify::linkify(task.text)|safe }}</span>
+              <div class="task-actions">
+                <a class="action-button"
+                   href="/tasks/{{ task.id }}/edit"
+                   hx-get="/tasks/{{ task.id }}/edit"
+                   data-swipe="left"
+                   title="Rephrase">Rephrase</a>
+                <form method="post"
+                      action="/tasks/{{ task.id }}/delete"
+                      hx-post="/tasks/{{ task.id }}/delete"
+                      data-swipe="right">
+                  <button class="action-button is-danger" type="submit" title="Delete">Delete</button>
+                </form>
+              </div>
+            {% endif %}
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</div>

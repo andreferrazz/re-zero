@@ -3,7 +3,7 @@ use askama::Template;
 use axum::{
     Form,
     extract::{Path, State},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Redirect, Response},
 };
 use serde::Deserialize;
@@ -32,35 +32,69 @@ impl IndexPage {
     }
 }
 
+/// Only the two lists, for requests made by htmx.
+#[derive(Template)]
+#[template(path = "_lists.html")]
+struct ListsPartial {
+    dotted: Vec<Task>,
+    active: Vec<Task>,
+    editing: Option<Uuid>,
+}
+
+impl ListsPartial {
+    fn is_editing(&self, task: &Task) -> bool {
+        self.editing == Some(task.id)
+    }
+}
+
+/// htmx marks every request it makes with this header.
+fn is_htmx(headers: &HeaderMap) -> bool {
+    headers.contains_key("hx-request")
+}
+
+/// The whole page for a normal request, only the lists for htmx.
 async fn render_index(
     pool: &PgPool,
     user: User,
+    headers: &HeaderMap,
     editing: Option<Uuid>,
 ) -> Result<Response, AppError> {
     let dotted = tasks::list_tasks(pool, user.id, TaskStatus::Dotted).await?;
     let active = tasks::list_tasks(pool, user.id, TaskStatus::Active).await?;
 
-    Ok(render(IndexPage {
-        username: user.username,
-        dotted,
-        active,
-        editing,
-    }))
+    let body = if is_htmx(headers) {
+        render(ListsPartial {
+            dotted,
+            active,
+            editing,
+        })
+    } else {
+        render(IndexPage {
+            username: user.username,
+            dotted,
+            active,
+            editing,
+        })
+    };
+
+    Ok(([(header::VARY, "HX-Request")], body).into_response())
 }
 
 pub async fn index(
     State(pool): State<PgPool>,
     CurrentUser(user): CurrentUser,
+    headers: HeaderMap,
 ) -> Result<Response, AppError> {
-    render_index(&pool, user, None).await
+    render_index(&pool, user, &headers, None).await
 }
 
 pub async fn edit(
     State(pool): State<PgPool>,
     CurrentUser(user): CurrentUser,
     Path(id): Path<Uuid>,
+    headers: HeaderMap,
 ) -> Result<Response, AppError> {
-    render_index(&pool, user, Some(id)).await
+    render_index(&pool, user, &headers, Some(id)).await
 }
 
 #[derive(Deserialize)]

@@ -9,6 +9,8 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
     <link rel="stylesheet" href="/app.css?v={{ crate::assets::version() }}">
+    <script src="/htmx.min.js?v={{ crate::assets::version() }}" defer></script>
+    <script src="/app.js?v={{ crate::assets::version() }}" defer></script>
     <title>{% block title %}Re-zero{% endblock %}</title>
   </head>
   <body>

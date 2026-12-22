@@ -62,6 +62,15 @@ async fn add_task_via_form(app: &Router, cookie: &str, text: &str) -> String {
     body[start..start + 36].to_string()
 }
 
+/// A GET the way htmx sends it.
+fn htmx_get(path: &str, cookie: &str) -> Request<Body> {
+    Request::get(path)
+        .header(header::COOKIE, cookie)
+        .header("HX-Request", "true")
+        .body(Body::empty())
+        .unwrap()
+}
+
 #[sqlx::test]
 async fn index_redirects_to_login_when_logged_out(pool: PgPool) {
     let app = app(pool, true);
@@ -328,4 +337,56 @@ async fn reenter_replaces_a_dotted_task_with_an_active_one(pool: PgPool) {
     assert!(body.contains("Write intro"), "body was:\n{body}");
     assert!(!body.contains("Write report"));
     assert!(!body.contains("Dotted tasks"));
+}
+
+#[sqlx::test]
+async fn htmx_request_gets_only_the_lists(pool: PgPool) {
+    let cookie = signed_in_user(&pool, "andre").await;
+    let app = app(pool, true);
+    add_task_via_form(&app, &cookie, "Buy milk").await;
+
+    let response = send(&app, htmx_get("/", &cookie)).await;
+    assert_eq!(response.headers()[header::VARY], "HX-Request");
+
+    let body = body_text(response).await;
+    assert!(body.starts_with(r#"<div id="lists""#), "body was:\n{body}");
+    assert!(body.contains("Buy milk"));
+    assert!(!body.contains("<html"));
+}
+
+#[sqlx::test]
+async fn normal_request_still_gets_the_whole_page(pool: PgPool) {
+    let cookie = signed_in_user(&pool, "andre").await;
+    let app = app(pool, true);
+
+    let body = body_text(send(&app, get("/", Some(&cookie))).await).await;
+    assert!(body.contains("<html"));
+    assert!(body.contains(r#"id="add-input""#));
+}
+
+#[sqlx::test]
+async fn htmx_edit_gets_the_lists_with_the_edit_form(pool: PgPool) {
+    let cookie = signed_in_user(&pool, "andre").await;
+    let app = app(pool, true);
+    let id = add_task_via_form(&app, &cookie, "Vague task").await;
+
+    let response = send(&app, htmx_get(&format!("/tasks/{id}/edit"), &cookie)).await;
+
+    let body = body_text(response).await;
+    assert!(body.starts_with(r#"<div id="lists""#), "body was:\n{body}");
+    assert!(body.contains(r#"value="Vague task""#));
+}
+
+#[sqlx::test]
+async fn a_link_in_a_task_is_clickable(pool: PgPool) {
+    let cookie = signed_in_user(&pool, "andre").await;
+    let app = app(pool, true);
+    let form = "text=see+%5Bdocs%5D%28https%3A%2F%2Fexample.com%29";
+    send(&app, post("/tasks", form, Some(&cookie))).await;
+
+    let body = body_text(send(&app, get("/", Some(&cookie))).await).await;
+    assert!(
+        body.contains(r#"see <a href="https://example.com""#),
+        "body was:\n{body}"
+    );
 }
