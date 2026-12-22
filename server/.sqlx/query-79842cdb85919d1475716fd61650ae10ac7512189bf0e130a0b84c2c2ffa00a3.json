@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update tasks\n         set text = $3, updated_at = now()\n         where id = $1 and user_id = $2 and status in ('active', 'dotted')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "79842cdb85919d1475716fd61650ae10ac7512189bf0e130a0b84c2c2ffa00a3"
+}

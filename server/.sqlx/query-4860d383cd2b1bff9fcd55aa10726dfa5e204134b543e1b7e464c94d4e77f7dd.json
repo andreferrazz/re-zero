@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into sessions (token_hash, user_id, expires_at) values ($1, $2, now() + interval '30 days')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4860d383cd2b1bff9fcd55aa10726dfa5e204134b543e1b7e464c94d4e77f7dd"
+}

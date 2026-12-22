@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into tasks (user_id, text, position)\n    values (\n        $1,\n        $2,\n        (select coalesce(max(position), 0) + 1 from tasks where user_id = $1)\n    )\n    returning id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tasks",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "400051eceaaced7e89c64f0da6f428ab82d721bbb8d149278c90670f7faf57df"
+}

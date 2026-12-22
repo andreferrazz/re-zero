@@ -2,6 +2,7 @@ mod assets;
 mod auth;
 mod routes;
 mod security;
+mod tasks;
 
 #[cfg(test)]
 mod http_tests;
@@ -9,13 +10,11 @@ mod http_tests;
 use std::env;
 
 use anyhow::Context;
-use askama::Template;
 use axum::{
     Router,
     extract::State,
     http::StatusCode,
     middleware,
-    response::Response,
     routing::{get, post},
 };
 use sqlx::postgres::{PgPool, PgPoolOptions};
@@ -60,7 +59,16 @@ async fn main() -> anyhow::Result<()> {
 fn app(pool: PgPool, allow_signup: bool) -> Router {
     let mut app = Router::new()
         .route("/healthz", get(healthz))
-        .route("/", get(index))
+        .route("/", get(routes::tasks::index))
+        .route("/tasks", post(routes::tasks::add))
+        .route("/tasks/undot-all", post(routes::tasks::undot_all))
+        .route("/tasks/{id}/dot", post(routes::tasks::dot))
+        .route("/tasks/{id}/undot", post(routes::tasks::undot))
+        .route("/tasks/{id}/complete", post(routes::tasks::complete))
+        .route("/tasks/{id}/delete", post(routes::tasks::delete))
+        .route("/tasks/{id}/edit", get(routes::tasks::edit))
+        .route("/tasks/{id}/rephrase", post(routes::tasks::rephrase))
+        .route("/tasks/{id}/reenter", post(routes::tasks::reenter))
         .route(
             "/login",
             get(routes::account::login_page).post(routes::account::login),
@@ -89,16 +97,4 @@ async fn healthz(State(pool): State<PgPool>) -> StatusCode {
         Ok(_) => StatusCode::OK,
         Err(_) => StatusCode::SERVICE_UNAVAILABLE,
     }
-}
-
-#[derive(Template)]
-#[template(path = "index.html")]
-struct IndexPage {
-    username: String,
-}
-
-async fn index(auth::CurrentUser(user): auth::CurrentUser) -> Response {
-    routes::render(IndexPage {
-        username: user.username,
-    })
 }

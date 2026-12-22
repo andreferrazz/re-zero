@@ -1,8 +1,96 @@
 {% extends "base.html" %}
 {% block content %}
-  <h1>Re-zero</h1>
-  <p>Signed in as {{ username }}</p>
-  <form method="post" action="/logout">
-    <button class="button" type="submit">Log out</button>
+  <header class="page-header">
+    <h1>Re-zero</h1>
+    <form method="post" action="/logout">
+      <span class="muted">{{ username }}</span>
+      <button class="link-button" type="submit">Log out</button>
+    </form>
+  </header>
+  <form class="add-form" method="post" action="/tasks">
+    <input id="add-input"
+           name="text"
+           type="text"
+           placeholder="Add a new task..."
+           autocomplete="off">
+    <button class="button" type="submit">Add</button>
   </form>
+  <div id="lists">
+    {% if !dotted.is_empty() %}
+      <section class="dotted">
+        <div class="list-header">
+          <h2 class="list-heading">Dotted tasks</h2>
+          <form method="post" action="/tasks/undot-all">
+            <button class="link-button" type="submit">Undot all</button>
+          </form>
+        </div>
+        <ul id="dotted-tasks" class="task-list">
+          {% for task in dotted %}
+            <li class="task-row">
+              <form method="post" action="/tasks/{{ task.id }}/undot">
+                <button class="dot-button is-dotted" type="submit" title="Undot this task"></button>
+              </form>
+              {% if self.is_editing(task) %}
+                <form class="edit-form" method="post" action="/tasks/{{ task.id }}/reenter">
+                  <input name="text"
+                         type="text"
+                         value="{{ task.text }}"
+                         autocomplete="off"
+                         autofocus>
+                  <button class="action-button" type="submit">Save</button>
+                  <a class="action-button" href="/">Cancel</a>
+                </form>
+              {% else %}
+                <span class="task-text">{{ task.text }}</span>
+                <div class="task-actions">
+                  <form method="post" action="/tasks/{{ task.id }}/complete">
+                    <button class="action-button is-success" type="submit" title="Mark as done">Done</button>
+                  </form>
+                  <a class="action-button"
+                     href="/tasks/{{ task.id }}/edit"
+                     title="Re-enter with new text">Re-enter</a>
+                </div>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+    {% if active.is_empty() %}
+      <p class="empty">No tasks yet. Add one above.</p>
+    {% else %}
+      <ul id="active-tasks" class="task-list">
+        {% for task in active %}
+          <li class="task-row">
+            <form method="post" action="/tasks/{{ task.id }}/dot">
+              <button class="dot-button" type="submit" title="Dot this task"></button>
+            </form>
+            {% if self.is_editing(task) %}
+              <form class="edit-form"
+                    method="post"
+                    action="/tasks/{{ task.id }}/rephrase">
+                <input name="text"
+                       type="text"
+                       value="{{ task.text }}"
+                       autocomplete="off"
+                       autofocus>
+                <button class="action-button" type="submit">Save</button>
+                <a class="action-button" href="/">Cancel</a>
+              </form>
+            {% else %}
+              <span class="task-text">{{ task.text }}</span>
+              <div class="task-actions">
+                <a class="action-button"
+                   href="/tasks/{{ task.id }}/edit"
+                   title="Rephrase">Rephrase</a>
+                <form method="post" action="/tasks/{{ task.id }}/delete">
+                  <button class="action-button is-danger" type="submit" title="Delete">Delete</button>
+                </form>
+              </div>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </div>
 {% endblock %}
