@@ -1,0 +1,31 @@
+# Production: the app and its database, deployed together as one unit.
+# Local development uses the docker-compose.yml in the repository root.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://rezero:${POSTGRES_PASSWORD}@db:5432/rezero
+      ALLOW_SIGNUP: ${ALLOW_SIGNUP:-false}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rezero
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      POSTGRES_DB: rezero
+    volumes:
+      - db_data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U rezero -d rezero']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  db_data:
