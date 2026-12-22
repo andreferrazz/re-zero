@@ -77,7 +77,7 @@ fn signup_error(username: &str, error: &'static str) -> Response {
 }
 
 pub fn signup_allowed() -> bool {
-    std::env::var("ALLOWED_SIGNUP").is_ok_and(|value| value == "true")
+    std::env::var("ALLOW_SIGNUP").is_ok_and(|value| value == "true")
 }
 
 static LOGIN_SLOT: Semaphore = Semaphore::const_new(1);
