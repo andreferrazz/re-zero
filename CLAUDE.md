@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `npm run build` — Production build
 - `npm run check` — TypeScript/Svelte type checking
 - `npm run test:unit` — Unit tests (Vitest, tests in `tests/unit/`)
-- `npm run test:e2e` — E2E tests (Playwright, tests in `tests/e2e/`, dev server on port 5178)
+- `npm run test:e2e` — E2E tests (Playwright, tests in `tests/e2e/`) against the Rust server in `server/`, started on port 8091 with its own `rezero_e2e` database; needs the Postgres container running and `sqlx-cli` installed
 
 ## Architecture
 

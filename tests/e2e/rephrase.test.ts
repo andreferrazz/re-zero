@@ -1,54 +1,61 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, addTask } from './fixtures';
 
-test.beforeEach(async ({ page }) => {
-  await page.goto('/');
-  await page.evaluate(async () => {
-    const dbs = await indexedDB.databases();
-    for (const db of dbs) {
-      if (db.name) indexedDB.deleteDatabase(db.name);
-    }
-  });
-  await page.reload();
-  await page.locator('#add-input').waitFor();
+const editField = '.edit-form input[name="text"]';
+
+test('rephrase a task with Enter', async ({ page, user }) => {
+	await addTask(page, 'Hard task');
+
+	await page.getByRole('link', { name: 'Rephrase' }).click();
+	const field = page.locator(editField);
+	await expect(field).toHaveValue('Hard task');
+	await expect(field).toBeFocused();
+	await field.fill('Do 5 minutes on hard task');
+	await field.press('Enter');
+
+	await expect(page.locator('#active-tasks .task-text')).toHaveText(['Do 5 minutes on hard task']);
 });
 
-test('rephrase a task via inline edit', async ({ page }) => {
-  const input = page.locator('#add-input');
-  await input.fill('Hard task');
-  await page.locator('button[type="submit"]').click();
+test('leaving the field saves the new text', async ({ page, user }) => {
+	await addTask(page, 'Vague task');
 
-  // Hover to reveal edit button, then click
-  const taskRow = page.locator('.group').first();
-  await taskRow.hover();
-  await page.locator('button[title="Rephrase"]').click();
+	await page.getByRole('link', { name: 'Rephrase' }).click();
+	await page.locator(editField).fill('Clear task');
+	await page.getByRole('heading', { name: 'Re-zero' }).click();
 
-  // Input should appear with current text
-  const editInput = page.locator('input[class*="border-blue-300"]');
-  await expect(editInput).toBeVisible();
-  await expect(editInput).toHaveValue('Hard task');
-
-  // Type new text and press Enter
-  await editInput.fill('Do 5 minutes on hard task');
-  await editInput.press('Enter');
-
-  // Verify updated text
-  await expect(page.getByText('Do 5 minutes on hard task')).toBeVisible();
-  await expect(page.getByText('Hard task', { exact: true })).not.toBeVisible();
+	await expect(page.locator('#active-tasks .task-text')).toHaveText(['Clear task']);
 });
 
-test('escape cancels rephrase without saving', async ({ page }) => {
-  const input = page.locator('#add-input');
-  await input.fill('Keep this text');
-  await page.locator('button[type="submit"]').click();
+test('Escape cancels without saving', async ({ page, user }) => {
+	await addTask(page, 'Keep this text');
 
-  const taskRow = page.locator('.group').first();
-  await taskRow.hover();
-  await page.locator('button[title="Rephrase"]').click();
+	await page.getByRole('link', { name: 'Rephrase' }).click();
+	const field = page.locator(editField);
+	await field.fill('Changed text');
+	await field.press('Escape');
 
-  const editInput = page.locator('input[class*="border-blue-300"]');
-  await editInput.fill('Changed text');
-  await editInput.press('Escape');
+	await expect(page.locator(editField)).toHaveCount(0);
+	await expect(page.locator('#active-tasks .task-text')).toHaveText(['Keep this text']);
+});
 
-  // Original text should remain
-  await expect(page.getByText('Keep this text')).toBeVisible();
+test('the Cancel link discards what was typed', async ({ page, user }) => {
+	await addTask(page, 'Keep this too');
+
+	await page.getByRole('link', { name: 'Rephrase' }).click();
+	await page.locator(editField).fill('Never saved');
+	await page.getByRole('link', { name: 'Cancel' }).click();
+
+	await expect(page.locator(editField)).toHaveCount(0);
+	await expect(page.locator('#active-tasks .task-text')).toHaveText(['Keep this too']);
+});
+
+test('saving empty text keeps the task as it was', async ({ page, user }) => {
+	await addTask(page, 'Not empty');
+
+	await page.getByRole('link', { name: 'Rephrase' }).click();
+	const field = page.locator(editField);
+	await field.fill('   ');
+	await field.press('Enter');
+
+	await expect(page.locator(editField)).toHaveCount(0);
+	await expect(page.locator('#active-tasks .task-text')).toHaveText(['Not empty']);
 });
