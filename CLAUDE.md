@@ -4,16 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Commands
 
-Run from `server/` (the Rust app reads `static/` and `.env` from there):
+Run everything from the repository root (the Rust app reads `static/` and `.env` from there):
 
 - `cargo run` — Start the server on `127.0.0.1:8080`
 - `cargo test` — Rust tests; each `#[sqlx::test]` gets its own temporary database, so Postgres must be running
 - `cargo clippy --all-targets` — Lint
 - `cargo fmt` — Format
 - `cargo sqlx prepare -- --all-targets` — Refresh `.sqlx/` after adding or changing any query; commit the result
-
-Run from the repository root:
-
 - `docker compose up -d` — Start the local Postgres
 - `npm run test:e2e` — E2E tests (Playwright, tests in `tests/e2e/`) against the Rust server, started on port 8091 with its own `rezero_e2e` database; needs the Postgres container running and `sqlx-cli` installed
 
@@ -21,7 +18,7 @@ Run from the repository root:
 
 A server-rendered Rust app: Axum, Askama templates, PostgreSQL through sqlx. There is no frontend build step. The browser gets HTML, one stylesheet (`static/app.css`), htmx and one script (`static/app.js`).
 
-### Layout of `server/`
+### Layout
 
 - `src/main.rs` — configuration, database pool, router, startup migrations
 - `src/auth.rs` — password hashing (Argon2id), sessions, the `CurrentUser` extractor
@@ -33,6 +30,8 @@ A server-rendered Rust app: Axum, Askama templates, PostgreSQL through sqlx. The
 - `src/http_tests.rs` — tests that drive the whole router
 - `templates/` — Askama templates; files starting with `_` are partials
 - `migrations/` — SQL migrations, run at startup; never edit one that has been applied
+- `tests/e2e/` — Playwright tests
+- `docker-compose.yml` — the local Postgres; `compose.prod.yml` and `Dockerfile` are production
 - `.sqlx/` — saved query metadata, so the app builds without a database (used by the Docker build)
 
 ### Request flow

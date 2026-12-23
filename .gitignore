@@ -23,4 +23,4 @@ playwright-report/
 # other
 rezero/
 
-server/target/
+/target/

@@ -1,5 +1,5 @@
 # Local development: the Postgres database the app and its tests use.
-# Production is described in server/compose.yml.
+# Production is described in compose.prod.yml.
 services:
   postgres:
     image: postgres:18

@@ -47,19 +47,18 @@ The app needs a connection and an account: there is no offline mode.
 ```sh
 git clone https://github.com/andreferrazz/re-zero.git
 cd re-zero
-cp .env.example server/.env
+cp .env.example .env
 docker compose up -d
-cd server
 cargo run
 ```
 
 The app is then at <http://127.0.0.1:8080>. The database tables are created on first start. Open `/signup` to create an account.
 
-`cargo run` has to be started from `server/`, because the static files are read from `server/static`.
+`cargo run` has to be started from the repository root, because the static files are read from `static/`.
 
 ## Development commands
 
-Run the first four from `server/`, the last from the repository root.
+Run all of them from the repository root.
 
 | Command                               | Description                                              |
 | ------------------------------------- | -------------------------------------------------------- |
@@ -73,4 +72,4 @@ The browser tests need `npm ci` and `npx playwright install chromium` once.
 
 ## Deployment
 
-`server/Dockerfile` builds the app and `server/compose.yml` runs it together with its database. Set `POSTGRES_PASSWORD` in the environment, and `ALLOW_SIGNUP=true` only until your account exists.
+`Dockerfile` builds the app and `compose.prod.yml` runs it together with its database. Set `POSTGRES_PASSWORD` in the environment, and `ALLOW_SIGNUP=true` only until your account exists.
