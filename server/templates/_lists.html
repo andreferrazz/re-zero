@@ -2,9 +2,9 @@
   {% if !dotted.is_empty() %}
     <section class="dotted">
       <div class="list-header">
-        <h2 class="list-heading">Dotted tasks</h2>
+        <h2 class="list-heading">{{ ui.t.dotted_header }}</h2>
         <form method="post" action="/tasks/undot-all" hx-post="/tasks/undot-all">
-          <button class="link-button" type="submit">Undot all</button>
+          <button class="link-button" type="submit">{{ ui.t.undot_all }}</button>
         </form>
       </div>
       <ul id="dotted-tasks" class="task-list">
@@ -14,7 +14,9 @@
               <form method="post"
                     action="/tasks/{{ task.id }}/undot"
                     hx-post="/tasks/{{ task.id }}/undot">
-                <button class="dot-button is-dotted" type="submit" title="Undot this task"></button>
+                <button class="dot-button is-dotted"
+                        type="submit"
+                        title="{{ ui.t.undot_title }}"></button>
               </form>
               {% if self.is_editing(task) %}
                 <form class="edit-form"
@@ -26,8 +28,8 @@
                          value="{{ task.text }}"
                          autocomplete="off"
                          autofocus>
-                  <button class="action-button" type="submit">Save</button>
-                  <a class="action-button" href="/" hx-get="/">Cancel</a>
+                  <button class="action-button" type="submit">{{ ui.t.save }}</button>
+                  <a class="action-button" href="/" hx-get="/">{{ ui.t.cancel }}</a>
                 </form>
               {% else %}
                 <span class="task-text">{{ crate::linkify::linkify(task.text)|safe }}</span>
@@ -36,13 +38,15 @@
                         action="/tasks/{{ task.id }}/complete"
                         hx-post="/tasks/{{ task.id }}/complete"
                         data-swipe="right">
-                    <button class="action-button is-success" type="submit" title="Mark as done">Done</button>
+                    <button class="action-button is-success"
+                            type="submit"
+                            title="{{ ui.t.mark_done }}">{{ ui.t.done }}</button>
                   </form>
                   <a class="action-button"
                      href="/tasks/{{ task.id }}/edit"
                      hx-get="/tasks/{{ task.id }}/edit"
                      data-swipe="left"
-                     title="Re-enter with new text">Re-enter</a>
+                     title="{{ ui.t.reenter_title }}">{{ ui.t.reenter }}</a>
                 </div>
               {% endif %}
             </div>
@@ -52,7 +56,7 @@
     </section>
   {% endif %}
   {% if active.is_empty() %}
-    <p class="empty">No tasks yet. Add one above.</p>
+    <p class="empty">{{ ui.t.empty }}</p>
   {% else %}
     <ul id="active-tasks" class="task-list">
       {% for task in active %}
@@ -61,7 +65,7 @@
             <form method="post"
                   action="/tasks/{{ task.id }}/dot"
                   hx-post="/tasks/{{ task.id }}/dot">
-              <button class="dot-button" type="submit" title="Dot this task"></button>
+              <button class="dot-button" type="submit" title="{{ ui.t.dot_title }}"></button>
             </form>
             {% if self.is_editing(task) %}
               <form class="edit-form"
@@ -73,8 +77,8 @@
                        value="{{ task.text }}"
                        autocomplete="off"
                        autofocus>
-                <button class="action-button" type="submit">Save</button>
-                <a class="action-button" href="/" hx-get="/">Cancel</a>
+                <button class="action-button" type="submit">{{ ui.t.save }}</button>
+                <a class="action-button" href="/" hx-get="/">{{ ui.t.cancel }}</a>
               </form>
             {% else %}
               <span class="task-text">{{ crate::linkify::linkify(task.text)|safe }}</span>
@@ -83,12 +87,14 @@
                    href="/tasks/{{ task.id }}/edit"
                    hx-get="/tasks/{{ task.id }}/edit"
                    data-swipe="left"
-                   title="Rephrase">Rephrase</a>
+                   title="{{ ui.t.rephrase }}">{{ ui.t.rephrase }}</a>
                 <form method="post"
                       action="/tasks/{{ task.id }}/delete"
                       hx-post="/tasks/{{ task.id }}/delete"
                       data-swipe="right">
-                  <button class="action-button is-danger" type="submit" title="Delete">Delete</button>
+                  <button class="action-button is-danger"
+                          type="submit"
+                          title="{{ ui.t.delete }}">{{ ui.t.delete }}</button>
                 </form>
               </div>
             {% endif %}

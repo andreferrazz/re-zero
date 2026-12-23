@@ -1,4 +1,5 @@
 pub mod account;
+pub mod pages;
 pub mod tasks;
 
 use askama::Template;
@@ -23,7 +24,7 @@ pub struct AppError(anyhow::Error);
 
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
-        tracing::error!("request feiled: {:#}", self.0);
+        tracing::error!("request failed: {:#}", self.0);
         StatusCode::INTERNAL_SERVER_ERROR.into_response()
     }
 }

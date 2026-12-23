@@ -12,6 +12,7 @@ use uuid::Uuid;
 
 use crate::{
     auth::{CurrentUser, User},
+    i18n::Ui,
     tasks::{self, Task, TaskStatus},
 };
 
@@ -20,6 +21,7 @@ use super::{AppError, render};
 #[derive(Template)]
 #[template(path = "index.html")]
 struct IndexPage {
+    ui: Ui,
     username: String,
     dotted: Vec<Task>,
     active: Vec<Task>,
@@ -36,6 +38,7 @@ impl IndexPage {
 #[derive(Template)]
 #[template(path = "_lists.html")]
 struct ListsPartial {
+    ui: Ui,
     dotted: Vec<Task>,
     active: Vec<Task>,
     editing: Option<Uuid>,
@@ -56,6 +59,7 @@ fn is_htmx(headers: &HeaderMap) -> bool {
 async fn render_index(
     pool: &PgPool,
     user: User,
+    ui: Ui,
     headers: &HeaderMap,
     editing: Option<Uuid>,
 ) -> Result<Response, AppError> {
@@ -64,12 +68,14 @@ async fn render_index(
 
     let body = if is_htmx(headers) {
         render(ListsPartial {
+            ui,
             dotted,
             active,
             editing,
         })
     } else {
         render(IndexPage {
+            ui,
             username: user.username,
             dotted,
             active,
@@ -83,18 +89,20 @@ async fn render_index(
 pub async fn index(
     State(pool): State<PgPool>,
     CurrentUser(user): CurrentUser,
+    ui: Ui,
     headers: HeaderMap,
 ) -> Result<Response, AppError> {
-    render_index(&pool, user, &headers, None).await
+    render_index(&pool, user, ui, &headers, None).await
 }
 
 pub async fn edit(
     State(pool): State<PgPool>,
     CurrentUser(user): CurrentUser,
     Path(id): Path<Uuid>,
+    ui: Ui,
     headers: HeaderMap,
 ) -> Result<Response, AppError> {
-    render_index(&pool, user, &headers, Some(id)).await
+    render_index(&pool, user, ui, &headers, Some(id)).await
 }
 
 #[derive(Deserialize)]

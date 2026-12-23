@@ -108,7 +108,199 @@ button {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
+	gap: 1rem;
 	margin-bottom: 1.5rem;
+}
+
+.page-header-tools {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.brand {
+	white-space: nowrap;
+	color: transparent;
+	background: linear-gradient(to right, var(--primary), light-dark(#000000, #ffffff));
+	background-clip: text;
+}
+
+.toolbar {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.toolbar form {
+	display: flex;
+}
+
+.icon-button {
+	display: flex;
+	padding: 0;
+	color: var(--muted);
+	text-decoration: none;
+	background: none;
+	border: 0;
+}
+
+.icon-button:hover {
+	color: var(--text);
+}
+
+.icon {
+	width: 1.25rem;
+	height: 1.25rem;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.icon.is-filled {
+	fill: currentColor;
+	stroke: none;
+}
+
+.locale-toggle {
+	font-size: 0.75rem;
+}
+
+/* The theme button needs JavaScript, so it only shows when app.js ran.
+   It offers the theme you are not in: a moon in light, a sun in dark. */
+.theme-toggle {
+	display: none;
+}
+
+.js .theme-toggle {
+	display: flex;
+}
+
+.icon-sun {
+	display: none;
+}
+
+:root[data-theme='dark'] .icon-sun {
+	display: block;
+}
+
+:root[data-theme='dark'] .icon-moon {
+	display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme='light']) .icon-sun {
+		display: block;
+	}
+
+	:root:not([data-theme='light']) .icon-moon {
+		display: none;
+	}
+}
+
+.user-menu {
+	position: relative;
+	font-size: 0.875rem;
+	color: var(--muted);
+}
+
+.user-menu summary {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+	cursor: pointer;
+	list-style: none;
+}
+
+.user-menu summary::-webkit-details-marker {
+	display: none;
+}
+
+.user-menu summary::after {
+	content: '';
+	border: 0.25rem solid transparent;
+	border-top-color: currentColor;
+	border-bottom-width: 0;
+}
+
+/* A long username is cut short so the header stays on one line. */
+.user-name {
+	max-width: min(7rem, 22vw);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.user-menu summary:hover {
+	color: var(--text);
+}
+
+.user-menu form {
+	position: absolute;
+	top: calc(100% + 0.25rem);
+	right: 0;
+	z-index: 2;
+	padding: 0.25rem;
+	background: var(--surface);
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+}
+
+.user-menu button {
+	padding: 0.25rem 0.75rem;
+	white-space: nowrap;
+	background: none;
+	border: 0;
+	border-radius: 0.25rem;
+}
+
+.user-menu button:hover {
+	background: var(--hover);
+}
+
+.back-link {
+	flex-shrink: 0;
+	font-size: 0.875rem;
+}
+
+.prose {
+	display: grid;
+	gap: 1.5rem;
+	font-size: 0.875rem;
+	line-height: 1.625;
+}
+
+.prose h2 {
+	margin: 0 0 0.5rem;
+	font-size: 1.125rem;
+}
+
+.prose p {
+	margin: 0;
+}
+
+.prose ul,
+.prose ol {
+	display: grid;
+	gap: 0.5rem;
+	margin: 0;
+	padding-left: 1.25rem;
+}
+
+.offline {
+	display: grid;
+	justify-items: start;
+	gap: 0.75rem;
+}
+
+.offline h2,
+.offline p {
+	margin: 0;
+}
+
+a.button {
+	text-decoration: none;
 }
 
 .muted {

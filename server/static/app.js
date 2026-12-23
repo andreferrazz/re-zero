@@ -211,3 +211,32 @@ document.addEventListener('htmx:beforeSwap', (event) => {
 		window.location.assign('/login');
 	}
 });
+
+// --- Theme: the button flips between light and dark and remembers the
+// --- choice in a cookie, which the server reads to render the next page.
+
+document.addEventListener('click', (event) => {
+	if (!event.target.closest?.('[data-theme-toggle]')) return;
+
+	const root = document.documentElement;
+	const systemIsDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+	const current = root.dataset.theme ?? (systemIsDark ? 'dark' : 'light');
+	const next = current === 'dark' ? 'light' : 'dark';
+
+	root.dataset.theme = next;
+	document.cookie = `theme=${next}; Path=/; Max-Age=31536000; SameSite=Lax`;
+});
+
+// --- The user menu closes when something else is clicked.
+
+document.addEventListener('click', (event) => {
+	for (const menu of document.querySelectorAll('.user-menu[open]')) {
+		if (!menu.contains(event.target)) menu.open = false;
+	}
+});
+
+// --- Installable app and offline page.
+
+if ('serviceWorker' in navigator) {
+	navigator.serviceWorker.register('/service-worker.js');
+}
