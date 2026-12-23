@@ -4,41 +4,63 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Commands
 
-- `npm run dev` — Start dev server
-- `npm run build` — Production build
-- `npm run check` — TypeScript/Svelte type checking
-- `npm run test:unit` — Unit tests (Vitest, tests in `tests/unit/`)
-- `npm run test:e2e` — E2E tests (Playwright, tests in `tests/e2e/`) against the Rust server in `server/`, started on port 8091 with its own `rezero_e2e` database; needs the Postgres container running and `sqlx-cli` installed
+Run from `server/` (the Rust app reads `static/` and `.env` from there):
+
+- `cargo run` — Start the server on `127.0.0.1:8080`
+- `cargo test` — Rust tests; each `#[sqlx::test]` gets its own temporary database, so Postgres must be running
+- `cargo clippy --all-targets` — Lint
+- `cargo fmt` — Format
+- `cargo sqlx prepare -- --all-targets` — Refresh `.sqlx/` after adding or changing any query; commit the result
+
+Run from the repository root:
+
+- `docker compose up -d` — Start the local Postgres
+- `npm run test:e2e` — E2E tests (Playwright, tests in `tests/e2e/`) against the Rust server, started on port 8091 with its own `rezero_e2e` database; needs the Postgres container running and `sqlx-cli` installed
 
 ## Architecture
 
-SvelteKit 2 app with Svelte 5 (Runes), TailwindCSS 4, and PouchDB. SSR is disabled — this is a fully client-side static app (`adapter-static` with SPA fallback).
+A server-rendered Rust app: Axum, Askama templates, PostgreSQL through sqlx. There is no frontend build step. The browser gets HTML, one stylesheet (`static/app.css`), htmx and one script (`static/app.js`).
 
-### Data flow
+### Layout of `server/`
+
+- `src/main.rs` — configuration, database pool, router, startup migrations
+- `src/auth.rs` — password hashing (Argon2id), sessions, the `CurrentUser` extractor
+- `src/tasks.rs` — the task model and every query on it
+- `src/routes/` — handlers: `account.rs` (login, signup, logout), `tasks.rs` (the task page and its actions), `pages.rs` (how-it-works, offline page, language choice, service worker)
+- `src/i18n.rs` — the `Translations` struct, its two constants, and the `Ui` extractor (language and theme)
+- `src/linkify.rs` — turns `[text](https://…)` in a task into a link, escaping everything else
+- `src/security.rs` — rejects cross-site POSTs
+- `src/http_tests.rs` — tests that drive the whole router
+- `templates/` — Askama templates; files starting with `_` are partials
+- `migrations/` — SQL migrations, run at startup; never edit one that has been applied
+- `.sqlx/` — saved query metadata, so the app builds without a database (used by the Docker build)
+
+### Request flow
 
 ```
-Components → Stores (.svelte.ts) → Services → Repository → PouchDB
+Browser → Router (main.rs) → handler (routes/) → queries (tasks.rs, auth.rs) → Postgres
+                                   ↓
+                         Askama template → HTML
 ```
 
-- **Repository** (`src/lib/repository/taskRepository.ts`) — Direct PouchDB CRUD
-- **Services** (`src/lib/services/`) — Business logic layer
-- **Stores** (`src/lib/stores/`) — Reactive state using Svelte Runes (`$state`, `$derived`)
-- **Components** (`src/lib/components/`) — Consume stores directly
-
-### Sync
-
-PouchDB syncs live with a remote CouchDB instance. Per-user remote DB is named `rezero_{hex_encoded_username}`. Sync status is tracked as `'local' | 'syncing' | 'synced' | 'offline'`.
+Every task action is a plain form POST that answers with a redirect to `/`, so the app works with JavaScript off. With htmx, the same redirect is followed in the background and `/` answers with only the lists partial (`templates/_lists.html`) when the `HX-Request` header is present.
 
 ### Auth
 
-CouchDB session-based auth via `src/lib/auth.ts`. CouchDB URL comes from `VITE_COUCHDB_URL` env var.
+Accounts live in Postgres. A session is a random token in an HttpOnly, SameSite=Lax cookie; only its SHA-256 hash is stored. Signup exists only when `ALLOW_SIGNUP=true`. Every task query is filtered by `user_id`.
 
 ### Task model
 
-Tasks have statuses: `active`, `dotted`, `completed`, `deleted`. IDs use `task_{uuid}` format. Tasks support hierarchical structure via `parentId` and ordering via `position`.
+Statuses: `active`, `dotted`, `completed`, `deleted` (a Postgres enum). Allowed status changes are enforced in the `where` clause of each update. Re-entering a task completes it and inserts a child with `parent_id` set, in one transaction. Lists are ordered by `created_at`, newest first.
+
+### Languages and theme
+
+Every user-visible string is a field of `Translations` in `src/i18n.rs`; add new strings there, in both languages. Page templates take a `ui: Ui` field and read strings as `ui.t.<name>`.
 
 ## Code style
 
-- Svelte Runes for reactivity (store files use `.svelte.ts` extension)
-- Tabs, single quotes, no trailing commas (Prettier config)
-- PouchDB is aliased to `pouchdb-browser` in Vite config
+- Rust: `cargo fmt` and a clean `cargo clippy --all-targets`
+- JavaScript, CSS and tests: tabs, single quotes, no trailing commas (Prettier config in the root)
+- Templates: formatted by djlint (`--profile=jinja --indent=2`), one block tag per line
+- No Tailwind and no CSS framework: plain CSS with custom properties
+- The only use of Askama's `|safe` filter is the output of `linkify`; keep it that way

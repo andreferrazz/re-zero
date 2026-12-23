@@ -1,9 +1,10 @@
-# Package Managers
+# Package managers
 package-lock.json
-pnpm-lock.yaml
-yarn.lock
-bun.lock
-bun.lockb
 
-# Miscellaneous
-/static/
+# Build output and vendored files
+server/target/
+server/.sqlx/
+server/static/htmx.min.js
+
+# Askama templates are formatted by djlint
+server/templates/
