@@ -1,89 +1,66 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, signUp, uniqueUsername } from './fixtures';
 
-test('navigate to signup page and see form fields', async ({ page }) => {
-  await page.goto('/signup');
-  await page.locator('#username').waitFor();
+test('the signup page shows its fields', async ({ page }) => {
+	await page.goto('/signup');
 
-  await expect(page.getByText('Create an account to sync across devices')).toBeVisible();
-  await expect(page.locator('#username')).toBeVisible();
-  await expect(page.locator('#password')).toBeVisible();
-  await expect(page.locator('#confirm-password')).toBeVisible();
-  await expect(page.locator('button[type="submit"]')).toHaveText('Create account');
+	await expect(page.getByText('Create an account to start your list')).toBeVisible();
+	await expect(page.locator('#username')).toBeVisible();
+	await expect(page.locator('#password')).toBeVisible();
+	await expect(page.locator('#confirm-password')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Create account' })).toBeVisible();
 });
 
 test('navigate from login to signup', async ({ page }) => {
-  await page.goto('/login');
-  await page.locator('#username').waitFor();
+	await page.goto('/login');
 
-  await page.getByRole('link', { name: 'Create an account' }).click();
-  await page.locator('#confirm-password').waitFor();
-  await expect(page.getByText('Create an account to sync across devices')).toBeVisible();
+	await page.getByRole('link', { name: 'Create an account' }).click();
+
+	await expect(page.locator('#confirm-password')).toBeVisible();
+	await expect(page.getByText('Create an account to start your list')).toBeVisible();
 });
 
 test('navigate from signup to login', async ({ page }) => {
-  await page.goto('/signup');
-  await page.locator('#username').waitFor();
+	await page.goto('/signup');
 
-  await page.getByRole('link', { name: 'Already have an account? Sign in' }).click();
-  await page.locator('#username').waitFor();
-  await expect(page.getByText('Sign in to sync across devices')).toBeVisible();
+	await page.getByRole('link', { name: 'Already have an account? Sign in' }).click();
+
+	await expect(page).toHaveURL('/login');
+	await expect(page.getByText('Sign in to see your tasks')).toBeVisible();
 });
 
-test('show error when passwords do not match', async ({ page }) => {
-  await page.goto('/signup');
-  await page.locator('#username').waitFor();
+test('show an error when the passwords do not match', async ({ page }) => {
+	await page.goto('/signup');
+	const username = uniqueUsername();
 
-  await page.locator('#username').fill('testuser');
-  await page.locator('#password').fill('password123');
-  await page.locator('#confirm-password').fill('different');
-  await page.locator('button[type="submit"]').click();
+	await page.locator('#username').fill(username);
+	await page.locator('#password').fill('password123');
+	await page.locator('#confirm-password').fill('different');
+	await page.getByRole('button', { name: 'Create account' }).click();
 
-  await expect(page.getByText('Passwords do not match')).toBeVisible();
+	await expect(page.getByRole('alert')).toHaveText('Passwords do not match');
+	await expect(page.locator('#username')).toHaveValue(username);
 });
 
-test('show error when username is taken', async ({ page }) => {
-  await page.route('http://localhost:3000/', (route) =>
-    route.fulfill({ status: 409, contentType: 'application/json', body: '{"error":"conflict"}' }),
-  );
+test('show an error when the username is taken', async ({ page, browser }) => {
+	const { username } = await signUp(page);
 
-  await page.goto('/signup');
-  await page.locator('#username').waitFor();
+	// A second visitor, with no session, tries the same name.
+	const other = await browser.newContext();
+	const otherPage = await other.newPage();
+	await otherPage.goto('/signup');
+	await otherPage.locator('#username').fill(username);
+	await otherPage.locator('#password').fill('password123');
+	await otherPage.locator('#confirm-password').fill('password123');
+	await otherPage.getByRole('button', { name: 'Create account' }).click();
 
-  await page.locator('#username').fill('existing');
-  await page.locator('#password').fill('password123');
-  await page.locator('#confirm-password').fill('password123');
-  await page.locator('button[type="submit"]').click();
-
-  await expect(page.getByText('Username already taken')).toBeVisible();
+	await expect(otherPage.getByRole('alert')).toHaveText('Username already taken');
+	await other.close();
 });
 
-test('successful signup redirects to home', async ({ page }) => {
-  await page.route('http://localhost:3000/', (route) =>
-    route.fulfill({ status: 201, contentType: 'application/json', body: '{"ok":true}' }),
-  );
-  await page.route('**/_session', (route) => {
-    if (route.request().method() === 'POST') {
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: '{"ok":true,"name":"newuser","roles":[]}',
-      });
-    }
-    return route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: '{"ok":true,"userCtx":{"name":"newuser","roles":[]},"info":{}}',
-    });
-  });
+test('a successful signup lands on the task page, signed in', async ({ page }) => {
+	const { username } = await signUp(page);
 
-  await page.goto('/signup');
-  await page.locator('#username').waitFor();
-
-  await page.locator('#username').fill('newuser');
-  await page.locator('#password').fill('password123');
-  await page.locator('#confirm-password').fill('password123');
-  await page.locator('button[type="submit"]').click();
-
-  await page.locator('#add-input').waitFor();
-  await expect(page.locator('#add-input')).toBeVisible();
+	await expect(page).toHaveURL('/');
+	await expect(page.locator('.user-menu')).toContainText(username);
+	await expect(page.getByText('No tasks yet')).toBeVisible();
 });
