@@ -11,7 +11,6 @@ export default defineConfig({
 	// Postgres container running and sqlx-cli installed.
 	webServer: {
 		command: 'cargo sqlx database create && cargo run',
-		cwd: 'server',
 		url: `http://127.0.0.1:${PORT}/healthz`,
 		reuseExistingServer: !process.env.CI,
 		timeout: 300_000,
