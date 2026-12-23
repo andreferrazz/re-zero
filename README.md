@@ -16,55 +16,61 @@ Resistance Zero (Re-zero) is a time management system created by [Mark Forster](
 
 ## Features
 
-- Offline-first with PouchDB local storage
-- Optional CouchDB sync across devices
-- PWA — installable on mobile and desktop
-- Dark mode
-- Swipe gestures for task actions
-- Internationalization (English, Brazilian Portuguese)
+- Server-rendered pages that work with JavaScript switched off
+- Updates in place, inline editing and keyboard shortcuts when it is on
+- Swipe gestures for task actions on touch screens
+- Accounts, with tasks kept per user
+- Light and dark themes
+- English and Brazilian Portuguese
+- Installable as an app on mobile and desktop
+
+The app needs a connection and an account: there is no offline mode.
 
 ## Tech stack
 
-- **Frontend:** SvelteKit 2, Svelte 5 (Runes), TailwindCSS 4, PouchDB
-- **Database:** CouchDB 3.5.1
-- **Tooling:** Vite, Vitest, Playwright
+- **Server:** Rust, [Axum](https://github.com/tokio-rs/axum), [Askama](https://github.com/askama-rs/askama) templates
+- **Database:** PostgreSQL through [sqlx](https://github.com/launchbadge/sqlx), with compile-time checked queries
+- **Browser:** [htmx](https://htmx.org/), one small script and one hand-written stylesheet; no build step
+- **Tests:** Rust tests against a real database, and Playwright for the browser
 
 ## Getting started
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/)
-- [Docker](https://www.docker.com/) (for CouchDB and full-stack setup)
+- [Rust](https://www.rust-lang.org/) (the version is pinned in `mise.toml`)
+- [Docker](https://www.docker.com/), for the Postgres database
+- [Node.js](https://nodejs.org/), only for the browser tests
+- [sqlx-cli](https://github.com/launchbadge/sqlx/tree/main/sqlx-cli): `cargo install sqlx-cli`
 
 ### Setup
 
 ```sh
-git clone <repo-url>
-cd todo
-cp .env.example .env
+git clone https://github.com/andreferrazz/re-zero.git
+cd re-zero
+cp .env.example server/.env
+docker compose up -d
+cd server
+cargo run
 ```
 
-### Full stack (Docker)
+The app is then at <http://127.0.0.1:8080>. The database tables are created on first start. Open `/signup` to create an account.
 
-```sh
-docker compose up
-```
-
-This starts the frontend and CouchDB.
-
-### Frontend only
-
-```sh
-npm install
-npm run dev
-```
+`cargo run` has to be started from `server/`, because the static files are read from `server/static`.
 
 ## Development commands
 
-| Command                | Description                     |
-|------------------------|---------------------------------|
-| `npm run dev`          | Start dev server                |
-| `npm run build`        | Production build                |
-| `npm run check`        | TypeScript/Svelte type checking |
-| `npm run test:unit`    | Run unit tests (Vitest)         |
-| `npm run test:e2e`     | Run E2E tests (Playwright)      |
+Run the first four from `server/`, the last from the repository root.
+
+| Command                               | Description                                              |
+| ------------------------------------- | -------------------------------------------------------- |
+| `cargo run`                           | Start the server                                         |
+| `cargo test`                          | Run the Rust tests (needs the database running)          |
+| `cargo clippy --all-targets`          | Lint                                                     |
+| `cargo sqlx prepare -- --all-targets` | Refresh `.sqlx/` after adding or changing a query        |
+| `npm run test:e2e`                    | Run the browser tests (Playwright) against a test server |
+
+The browser tests need `npm ci` and `npx playwright install chromium` once.
+
+## Deployment
+
+`server/Dockerfile` builds the app and `server/compose.yml` runs it together with its database. Set `POSTGRES_PASSWORD` in the environment, and `ALLOW_SIGNUP=true` only until your account exists.
