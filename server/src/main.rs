@@ -1,5 +1,6 @@
 mod assets;
 mod auth;
+mod i18n;
 mod linkify;
 mod routes;
 mod security;
@@ -74,7 +75,11 @@ fn app(pool: PgPool, allow_signup: bool) -> Router {
             "/login",
             get(routes::account::login_page).post(routes::account::login),
         )
-        .route("/logout", post(routes::account::logout));
+        .route("/logout", post(routes::account::logout))
+        .route("/how-it-works", get(routes::pages::how_it_works))
+        .route("/offline", get(routes::pages::offline))
+        .route("/prefs/locale", post(routes::pages::set_locale))
+        .route("/service-worker.js", get(routes::pages::service_worker));
 
     if allow_signup {
         app = app.route(

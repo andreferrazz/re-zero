@@ -390,3 +390,173 @@ async fn a_link_in_a_task_is_clickable(pool: PgPool) {
         "body was:\n{body}"
     );
 }
+
+/// A GET with extra request headers.
+fn get_with(path: &str, headers: &[(header::HeaderName, &str)]) -> Request<Body> {
+    let mut request = Request::get(path);
+    for (name, value) in headers {
+        request = request.header(name, *value);
+    }
+    request.body(Body::empty()).unwrap()
+}
+
+#[sqlx::test]
+async fn pages_are_english_by_default(pool: PgPool) {
+    let app = app(pool, true);
+
+    let body = body_text(send(&app, get("/login", None)).await).await;
+    assert!(body.contains(r#"<html lang="en""#), "body was:\n{body}");
+    assert!(body.contains("Sign in to see your tasks"));
+    assert!(!body.contains("data-theme="));
+}
+
+#[sqlx::test]
+async fn a_portuguese_browser_gets_portuguese_pages(pool: PgPool) {
+    let app = app(pool, true);
+    let request = get_with("/login", &[(header::ACCEPT_LANGUAGE, "pt-BR,pt;q=0.9")]);
+
+    let body = body_text(send(&app, request).await).await;
+    assert!(body.contains(r#"<html lang="pt-BR""#), "body was:\n{body}");
+    assert!(body.contains("Entre para ver suas tarefas"));
+}
+
+#[sqlx::test]
+async fn choosing_a_language_sets_a_cookie_and_goes_back(pool: PgPool) {
+    let app = app(pool, true);
+    let request = Request::post("/prefs/locale")
+        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .header(header::REFERER, "https://rezero.test/how-it-works")
+        .body(Body::from("locale=pt-BR"))
+        .unwrap();
+
+    let response = send(&app, request).await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert_eq!(location(&response), "/how-it-works");
+
+    let set_cookie = response.headers()[header::SET_COOKIE].to_str().unwrap();
+    assert!(set_cookie.starts_with("locale=pt-BR;"), "was: {set_cookie}");
+    assert!(set_cookie.contains("Max-Age=31536000"));
+}
+
+#[sqlx::test]
+async fn the_language_cookie_wins_over_the_browser(pool: PgPool) {
+    let app = app(pool, true);
+    let request = get_with(
+        "/how-it-works",
+        &[
+            (header::ACCEPT_LANGUAGE, "pt-BR"),
+            (header::COOKIE, "locale=en"),
+        ],
+    );
+
+    let body = body_text(send(&app, request).await).await;
+    assert!(body.contains("How Re-zero works"), "body was:\n{body}");
+}
+
+#[sqlx::test]
+async fn an_unknown_language_is_refused(pool: PgPool) {
+    let app = app(pool, true);
+    let response = send(&app, post("/prefs/locale", "locale=fr", None)).await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+}
+
+#[sqlx::test]
+async fn language_choice_never_redirects_to_another_site(pool: PgPool) {
+    let app = app(pool, true);
+    let request = Request::post("/prefs/locale")
+        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .header(header::REFERER, "https://evil.test//evil.test/x")
+        .body(Body::from("locale=en"))
+        .unwrap();
+
+    let response = send(&app, request).await;
+    assert_eq!(location(&response), "/");
+}
+
+#[sqlx::test]
+async fn the_theme_cookie_sets_the_theme_on_the_page(pool: PgPool) {
+    let app = app(pool, true);
+
+    let dark = get_with("/login", &[(header::COOKIE, "theme=dark")]);
+    let body = body_text(send(&app, dark).await).await;
+    assert!(body.contains(r#"data-theme="dark""#), "body was:\n{body}");
+
+    let junk = get_with("/login", &[(header::COOKIE, "theme=purple")]);
+    let body = body_text(send(&app, junk).await).await;
+    assert!(!body.contains("data-theme="));
+}
+
+#[sqlx::test]
+async fn the_task_page_is_translated(pool: PgPool) {
+    let cookie = signed_in_user(&pool, "andre").await;
+    let app = app(pool, true);
+    add_task_via_form(&app, &cookie, "Comprar leite").await;
+
+    let cookies = format!("{cookie}; locale=pt-BR");
+    let body = body_text(send(&app, get("/", Some(&cookies))).await).await;
+    assert!(
+        body.contains("Adicionar uma nova tarefa..."),
+        "body was:\n{body}"
+    );
+    assert!(body.contains(">Reformular<"));
+    assert!(body.contains(">Sair<"));
+
+    let lists = body_text(send(&app, htmx_get("/", &cookies)).await).await;
+    assert!(lists.contains(">Excluir<"), "lists were:\n{lists}");
+}
+
+#[sqlx::test]
+async fn form_errors_are_translated(pool: PgPool) {
+    let app = app(pool, true);
+    let request = Request::post("/signup")
+        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .header(header::COOKIE, "locale=pt-BR")
+        .body(Body::from("username=ana&password=one&confirm_password=two"))
+        .unwrap();
+
+    let body = body_text(send(&app, request).await).await;
+    assert!(
+        body.contains("As senhas não coincidem"),
+        "body was:\n{body}"
+    );
+}
+
+#[sqlx::test]
+async fn how_it_works_needs_no_login(pool: PgPool) {
+    let app = app(pool, true);
+
+    let response = send(&app, get("/how-it-works", None)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let body = body_text(response).await;
+    assert!(body.contains("What is Resistance Zero?"));
+    assert!(body.contains("<strong>Add tasks:</strong> Type your tasks"));
+}
+
+#[sqlx::test]
+async fn the_service_worker_carries_the_asset_version(pool: PgPool) {
+    let app = app(pool, true);
+
+    let response = send(&app, get("/service-worker.js", None)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()[header::CACHE_CONTROL], "no-cache");
+    assert!(
+        response.headers()[header::CONTENT_TYPE]
+            .to_str()
+            .unwrap()
+            .starts_with("text/javascript")
+    );
+
+    let body = body_text(response).await;
+    let version = crate::assets::version();
+    assert!(body.contains(&format!("const VERSION = '{version}';")));
+}
+
+#[sqlx::test]
+async fn the_offline_page_needs_no_login(pool: PgPool) {
+    let app = app(pool, true);
+
+    let response = send(&app, get("/offline", None)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(body_text(response).await.contains("You are offline"));
+}

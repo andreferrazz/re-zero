@@ -1,8 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ ui.locale.code() }}"
+      {% if let Some(theme) = ui.theme %}data-theme="{{ theme.code() }}"{% endif %}>
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="{{ ui.t.description }}">
     <meta name="theme-color" content="#3b82f6">
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="icon" href="/favicon.ico" sizes="32x32">

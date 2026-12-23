@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ ui.t.offline_title }} - Re-zero{% endblock %}
+{% block content %}
+  <header class="page-header">
+    <h1 class="brand">Re-zero</h1>
+  </header>
+  <div class="offline">
+    <h2>{{ ui.t.offline_title }}</h2>
+    <p class="muted">{{ ui.t.offline_text }}</p>
+    <a class="button" href="/">{{ ui.t.try_again }}</a>
+  </div>
+{% endblock %}

@@ -1,7 +1,11 @@
 {% extends "base.html" %}
-{% block title %}Login - Re-zero{% endblock %}
+{% block title %}{{ ui.t.login_title }}{% endblock %}
 {% block content %}
-  <h1>Re-zero</h1>
+  <header class="page-header">
+    <h1 class="brand">Re-zero</h1>
+    {% include "_toolbar.html" %}
+  </header>
+  <p class="muted">{{ ui.t.login_subtitle }}</p>
   <form class="auth-form" method="post" action="/login">
     {% if let Some(error) = error %}
       <p class="form-error" role="alert">{{ error }}</p>
@@ -9,7 +13,7 @@
     <input id="username"
            name="username"
            type="text"
-           placeholder="Username"
+           placeholder="{{ ui.t.username }}"
            value="{{ username }}"
            autocomplete="username"
            required
@@ -17,14 +21,14 @@
     <input id="password"
            name="password"
            type="password"
-           placeholder="Password"
+           placeholder="{{ ui.t.password }}"
            autocomplete="current-password"
            required>
-    <button class="button" type="submit">Sign in</button>
+    <button class="button" type="submit">{{ ui.t.sign_in }}</button>
   </form>
   {% if signup_allowed %}
     <p>
-      <a href="/signup">Create an account</a>
+      <a href="/signup">{{ ui.t.create_an_account }}</a>
     </p>
   {% endif %}
 {% endblock %}

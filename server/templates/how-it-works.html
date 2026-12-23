@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}{{ ui.t.hiw_title }} - Re-zero{% endblock %}
+{% block content %}
+  <header class="page-header">
+    <h1>{{ ui.t.hiw_title }}</h1>
+    <a class="back-link" href="/">{{ ui.t.hiw_back }}</a>
+  </header>
+  <article class="prose">
+    <section>
+      <h2>{{ ui.t.hiw_what_title }}</h2>
+      <p>
+        {{ ui.t.hiw_what_before }}
+        <a href="http://markforster.squarespace.com/blog/2022/6/14/resistance-how-to-make-the-most-of-it-the-resistance-zero-sy.html"
+           target="_blank"
+           rel="noopener noreferrer">Mark Forster</a>{{ ui.t.hiw_what_after }}
+      </p>
+    </section>
+    <section>
+      <h2>{{ ui.t.hiw_principles_title }}</h2>
+      <ul>
+        {% for (lead, text) in ui.t.hiw_principles %}
+          <li>
+            <strong>{{ lead }}</strong> {{ text }}
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+    <section>
+      <h2>{{ ui.t.hiw_steps_title }}</h2>
+      <ol>
+        {% for (lead, text) in ui.t.hiw_steps %}
+          <li>
+            <strong>{{ lead }}</strong> {{ text }}
+          </li>
+        {% endfor %}
+      </ol>
+    </section>
+    <section>
+      <h2>{{ ui.t.hiw_why_title }}</h2>
+      <p>{{ ui.t.hiw_why_text }}</p>
+    </section>
+  </article>
+{% endblock %}
