@@ -560,3 +560,18 @@ async fn the_offline_page_needs_no_login(pool: PgPool) {
     assert_eq!(response.status(), StatusCode::OK);
     assert!(body_text(response).await.contains("You are offline"));
 }
+
+#[sqlx::test]
+async fn every_response_carries_a_request_id(pool: PgPool) {
+    let app = app(pool, true);
+    let first = send(&app, get("/login", None)).await;
+    let second = send(&app, get("/login", None)).await;
+    let id = |response: &Response| {
+        response.headers()["x-request-id"]
+            .to_str()
+            .unwrap()
+            .to_string()
+    };
+    assert_eq!(id(&first).len(), 36);
+    assert_ne!(id(&first), id(&second));
+}
