@@ -12,12 +12,24 @@ axum-extra = { version = "0.12.6", features = ["cookie"] }
 dotenvy = "0.15.7"
 serde = { version = "1.0.230", features = ["derive"] }
 sha2 = "0.11.3"
-sqlx = { version = "0.9.1", features = ["postgres", "runtime-tokio", "uuid", "time", "migrate"] }
+sqlx = { version = "0.9.1", features = [
+  "postgres",
+  "runtime-tokio",
+  "uuid",
+  "time",
+  "migrate",
+] }
 time = "0.3.55"
-tokio = { version = "1.54.2", features = ["macros", "rt-multi-thread", "net", "sync", "time"] }
+tokio = { version = "1.54.2", features = [
+  "macros",
+  "rt-multi-thread",
+  "net",
+  "sync",
+  "time",
+] }
 tower-http = { version = "0.7.1", features = ["fs", "trace"] }
 tracing = "0.1.44"
-tracing-subscriber = "0.3.23"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
 uuid = { version = "1.29.3", features = ["v4", "serde"] }
 
 [dev-dependencies]

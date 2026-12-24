@@ -25,11 +25,12 @@ use tower_http::{
     trace::{DefaultMakeSpan, DefaultOnResponse, TraceLayer},
 };
 use tracing::Level;
+use tracing_subscriber::{EnvFilter, fmt::format::FmtSpan};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     dotenvy::dotenv().ok();
-    tracing_subscriber::fmt::init();
+    init_logging();
 
     let database_url = env::var("DATABASE_URL").context("DATABASE_URL is not set")?;
     let bind_addr = env::var("BIND_ADDR").unwrap_or_else(|_| "127.0.0.1:8080".to_string());
@@ -56,6 +57,20 @@ async fn main() -> anyhow::Result<()> {
     tracing::info!("listening on http://{bind_addr}");
     axum::serve(listener, app).await?;
     Ok(())
+}
+
+fn init_logging() {
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
+    let json = env::var("LOG_FORMAT").is_ok_and(|value| value == "json");
+    let builder = tracing_subscriber::fmt()
+        .with_env_filter(filter)
+        .with_span_events(FmtSpan::CLOSE);
+
+    if json {
+        builder.json().init();
+    } else {
+        builder.init();
+    }
 }
 
 fn app(pool: PgPool, allow_signup: bool) -> Router {
