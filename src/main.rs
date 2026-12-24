@@ -9,23 +9,24 @@ mod tasks;
 #[cfg(test)]
 mod http_tests;
 
-use std::env;
+use std::{env, time::Duration};
 
 use anyhow::Context;
 use axum::{
     Router,
-    extract::State,
+    extract::{MatchedPath, Request, State},
     http::StatusCode,
     middleware,
+    response::Response,
     routing::{get, post},
 };
 use sqlx::postgres::{PgPool, PgPoolOptions};
 use tower_http::{
     request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer},
     services::ServeDir,
-    trace::{DefaultMakeSpan, DefaultOnResponse, TraceLayer},
+    trace::TraceLayer,
 };
-use tracing::Level;
+use tracing::{Span, field};
 use tracing_subscriber::{EnvFilter, fmt::format::FmtSpan};
 
 #[tokio::main]
@@ -108,8 +109,8 @@ fn app(pool: PgPool, allow_signup: bool) -> Router {
         .layer(middleware::from_fn(security::require_same_origin))
         .layer(
             TraceLayer::new_for_http()
-                .make_span_with(DefaultMakeSpan::new().level(Level::INFO))
-                .on_response(DefaultOnResponse::new().level(Level::INFO)),
+                .make_span_with(request_span)
+                .on_response(record_response),
         )
         .layer(PropagateRequestIdLayer::x_request_id())
         .layer(SetRequestIdLayer::x_request_id(MakeRequestUuid))
@@ -121,4 +122,32 @@ async fn healthz(State(pool): State<PgPool>) -> StatusCode {
         Ok(_) => StatusCode::OK,
         Err(_) => StatusCode::SERVICE_UNAVAILABLE,
     }
+}
+
+/// The span every log line of one request sits in. The fields left empty
+/// are filled in later, once they are known.
+fn request_span(request: &Request) -> Span {
+    let request_id = request
+        .headers()
+        .get("x-request-id")
+        .and_then(|value| value.to_str().ok());
+    let route = request
+        .extensions()
+        .get::<MatchedPath>()
+        .map(MatchedPath::as_str);
+    tracing::info_span!(
+        "request",
+        request_id,
+        method = %request.method(),
+        route,
+        path = request.uri().path(),
+        user_id = field::Empty,
+        status = field::Empty,
+        latency_ms = field::Empty,
+    )
+}
+
+fn record_response(response: &Response, latency: Duration, span: &Span) {
+    span.record("status", response.status().as_u16());
+    span.record("latency_ms", latency.as_micros() as f64 / 1000.0);
 }
