@@ -151,7 +151,10 @@ where
         };
 
         match find_session_user(&pool, cookie.value()).await {
-            Ok(Some(user)) => Ok(CurrentUser(user)),
+            Ok(Some(user)) => {
+                tracing::Span::current().record("user_id", tracing::field::display(user.id));
+                Ok(CurrentUser(user))
+            }
             Ok(None) => Err(Redirect::to("/login")),
             Err(err) => {
                 tracing::error!("session lookup failed: {err}");
