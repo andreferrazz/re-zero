@@ -12,7 +12,7 @@ pub fn render(page: impl Template) -> Response {
     match page.render() {
         Ok(html) => Html(html).into_response(),
         Err(err) => {
-            tracing::error!("template failed to render: {err}");
+            tracing::error!(error = %err, "template failed to render");
             StatusCode::INTERNAL_SERVER_ERROR.into_response()
         }
     }
@@ -24,7 +24,7 @@ pub struct AppError(anyhow::Error);
 
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
-        tracing::error!("request failed: {:#}", self.0);
+        tracing::error!(error = %format_args!("{:#}", self.0), "request failed");
         StatusCode::INTERNAL_SERVER_ERROR.into_response()
     }
 }

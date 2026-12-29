@@ -61,7 +61,7 @@ pub async fn signup(
             return signup_error(ui, username, ui.t.username_taken);
         }
         Err(CreateUserError::Other(err)) => {
-            tracing::error!("could not create user: {err}");
+            tracing::error!(error = %format_args!("{err:#}"), "could not create user");
             return signup_error(ui, username, ui.t.signup_failed);
         }
     };
@@ -69,7 +69,7 @@ pub async fn signup(
     match auth::create_session(&pool, user_id).await {
         Ok(token) => (jar.add(auth::session_cookie(token)), Redirect::to("/")).into_response(),
         Err(err) => {
-            tracing::error!("could not create session: {err}");
+            tracing::error!(error = %err, "could not create session");
             signup_error(ui, username, ui.t.signup_failed)
         }
     }
@@ -137,7 +137,7 @@ pub async fn login(
             return login_error(ui, username, ui.t.invalid_credentials);
         }
         Err(err) => {
-            tracing::error!("could not check credentials: {err}");
+            tracing::error!(error = %err, "could not check credentials");
             return login_error(ui, username, ui.t.sign_in_failed);
         }
     };
@@ -145,7 +145,7 @@ pub async fn login(
     match auth::create_session(&pool, user_id).await {
         Ok(token) => (jar.add(auth::session_cookie(token)), Redirect::to("/")).into_response(),
         Err(err) => {
-            tracing::error!("could not create session: {err}");
+            tracing::error!(error = %err, "could not create session");
             login_error(ui, username, ui.t.sign_in_failed)
         }
     }
@@ -164,7 +164,7 @@ pub async fn logout(State(pool): State<PgPool>, jar: CookieJar) -> Response {
     if let Some(cookie) = jar.get(auth::SESSION_COOKIE)
         && let Err(err) = auth::delete_session(&pool, cookie.value()).await
     {
-        tracing::error!("could not delete session: {err}");
+        tracing::error!(error = %err, "could not delete session");
     }
     let jar = jar.remove(Cookie::build(auth::SESSION_COOKIE).path("/"));
     (jar, Redirect::to("/login")).into_response()

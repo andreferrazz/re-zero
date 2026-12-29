@@ -157,7 +157,7 @@ where
             }
             Ok(None) => Err(Redirect::to("/login")),
             Err(err) => {
-                tracing::error!("session lookup failed: {err}");
+                tracing::error!(error = %err, "session lookup failed");
                 Err(Redirect::to("/login"))
             }
         }

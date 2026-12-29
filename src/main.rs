@@ -52,8 +52,8 @@ async fn main() -> anyhow::Result<()> {
         .await
         .context("could not delete expired sessions")?;
 
-    tracing::info!("removed {removed} expired sessions");
-    tracing::info!("asset version {}", assets::version());
+    tracing::info!(removed, "removed expired sessions");
+    tracing::info!(version = assets::version(), "asset version");
     let app = app(pool, routes::account::signup_allowed());
     let listener = tokio::net::TcpListener::bind(&bind_addr).await?;
     tracing::info!("listening on http://{bind_addr}");
