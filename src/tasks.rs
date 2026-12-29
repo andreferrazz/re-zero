@@ -166,7 +166,7 @@ pub async fn reenter_task(
         id,
         user_id
     )
-    .execute(pool)
+    .execute(&mut *tx)
     .await?;
 
     if completed.rows_affected() != 1 {
