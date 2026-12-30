@@ -10,6 +10,16 @@ services:
       DATABASE_URL: postgres://rezero:${POSTGRES_PASSWORD}@rezero-db:5432/rezero
       ALLOW_SIGNUP: ${ALLOW_SIGNUP:-false}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      # One JSON object per log line. RUST_LOG can be raised from the
+      # environment, for example to rezero=debug,info, without a new commit.
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      RUST_LOG: ${RUST_LOG:-info}
+    # Docker keeps container logs forever unless told otherwise.
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
     depends_on:
       rezero-db:
         condition: service_healthy
