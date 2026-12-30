@@ -65,6 +65,7 @@ pub async fn signup(
             return signup_error(ui, username, ui.t.signup_failed);
         }
     };
+    tracing::info!(%user_id, "account created");
 
     match auth::create_session(&pool, user_id).await {
         Ok(token) => (jar.add(auth::session_cookie(token)), Redirect::to("/")).into_response(),
@@ -125,6 +126,7 @@ pub async fn login(
     // Only one password check runs at a time. If one is already running,
     // refuse right away instead of queueing.
     let Ok(_slot) = LOGIN_SLOT.try_acquire() else {
+        tracing::warn!("login throttled");
         let page = login_error(ui, username, ui.t.too_many_attempts);
         return (StatusCode::TOO_MANY_REQUESTS, page).into_response();
     };
@@ -132,6 +134,9 @@ pub async fn login(
     let user_id = match auth::check_credentials(&pool, username, &form.password).await {
         Ok(Some(id)) => id,
         Ok(None) => {
+            // The username is left out on purpose: people type their
+            // password into that field by mistake.
+            tracing::warn!("login failed");
             // Hold the slot a little longer after a wrong guess
             tokio::time::sleep(FAILED_LOGIN_DELAY).await;
             return login_error(ui, username, ui.t.invalid_credentials);
@@ -143,7 +148,10 @@ pub async fn login(
     };
 
     match auth::create_session(&pool, user_id).await {
-        Ok(token) => (jar.add(auth::session_cookie(token)), Redirect::to("/")).into_response(),
+        Ok(token) => {
+            tracing::info!(%user_id, "login succeeded");
+            (jar.add(auth::session_cookie(token)), Redirect::to("/")).into_response()
+        }
         Err(err) => {
             tracing::error!(error = %err, "could not create session");
             login_error(ui, username, ui.t.sign_in_failed)
