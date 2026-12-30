@@ -52,6 +52,14 @@ Accounts live in Postgres. A session is a random token in an HttpOnly, SameSite=
 
 Statuses: `active`, `dotted`, `completed`, `deleted` (a Postgres enum). Allowed status changes are enforced in the `where` clause of each update. Re-entering a task completes it and inserts a child with `parent_id` set, in one transaction. Lists are ordered by `created_at`, newest first.
 
+### Logs
+
+`tracing`, set up in `init_logging` in `src/main.rs`. `RUST_LOG` picks the level (default `info`) and `LOG_FORMAT=json` switches to JSON, which production uses.
+
+Every request runs inside a `request` span (`request_span` in `src/main.rs`) carrying `request_id`, `method`, `route`, `path`, `user_id`, `status` and `latency_ms`. The line printed when that span closes is the one log line per request. Query functions and password hashing have their own spans at `debug` level.
+
+Never log passwords, session tokens, cookies, usernames or task text; a user is identified by id only. `#[tracing::instrument]` records every argument by default, so always write it with `skip_all` and add back only safe fields. Two tests in `src/http_tests.rs` capture the log output and fail if any of these appear.
+
 ### Languages and theme
 
 Every user-visible string is a field of `Translations` in `src/i18n.rs`; add new strings there, in both languages. Page templates take a `ui: Ui` field and read strings as `ui.t.<name>`.

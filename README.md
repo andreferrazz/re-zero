@@ -70,6 +70,17 @@ Run all of them from the repository root.
 
 The browser tests need `npm ci` and `npx playwright install chromium` once.
 
+## Logs
+
+The server logs to standard output, one line per request with its id, route, status, latency and the signed-in user's id. The same id is returned to the browser in the `x-request-id` header.
+
+| Variable     | Effect                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------- |
+| `RUST_LOG`   | What gets logged; the default is `info`. `rezero=debug,info` adds the timing of every query |
+| `LOG_FORMAT` | `json` for one JSON object per line; anything else, or unset, for plain text                |
+
+Passwords, session tokens, usernames and task text are never logged.
+
 ## Deployment
 
-`Dockerfile` builds the app and `compose.prod.yml` runs it together with its database. Set `POSTGRES_PASSWORD` in the environment, and `ALLOW_SIGNUP=true` only until your account exists.
+`Dockerfile` builds the app and `compose.prod.yml` runs it together with its database. Set `POSTGRES_PASSWORD` in the environment, and `ALLOW_SIGNUP=true` only until your account exists. Production logs are JSON, and Docker keeps at most three 10 MB log files for the app.
