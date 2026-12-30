@@ -96,7 +96,7 @@ pub async fn service_worker() -> Response {
         )
             .into_response(),
         Err(err) => {
-            tracing::error!("service worker failed to render: {err}");
+            tracing::error!(error = %err, "service worker failed to render");
             StatusCode::INTERNAL_SERVER_ERROR.into_response()
         }
     }

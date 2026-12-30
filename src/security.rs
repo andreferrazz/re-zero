@@ -1,6 +1,6 @@
 use axum::{
     extract::Request,
-    http::{StatusCode, header},
+    http::StatusCode,
     middleware::Next,
     response::{IntoResponse, Response},
 };
@@ -9,28 +9,31 @@ pub async fn require_same_origin(request: Request, next: Next) -> Response {
     if request.method().is_safe() || is_same_origin(&request) {
         next.run(request).await
     } else {
+        tracing::warn!(
+            sec_fetch_site = header(&request, "sec-fetch-site"),
+            origin = header(&request, "origin"),
+            "cross-site request rejected"
+        );
         StatusCode::FORBIDDEN.into_response()
     }
 }
 
-fn is_same_origin(request: &Request) -> bool {
-    let header = |name| {
-        request
-            .headers()
-            .get(name)
-            .and_then(|value| value.to_str().ok())
-    };
+/// A request header as text, or None when it is missing or not plain text.
+fn header<'a>(request: &'a Request, name: &str) -> Option<&'a str> {
+    request
+        .headers()
+        .get(name)
+        .and_then(|value| value.to_str().ok())
+}
 
+fn is_same_origin(request: &Request) -> bool {
     // Modern browsers say outright where a request came from.
-    if let Some(site) = header("sec-fetch-site") {
+    if let Some(site) = header(request, "sec-fetch-site") {
         return site == "same-origin" || site == "none";
     }
 
     // Older browsers: compare the Origin header with the host we were asked for.
-    match (
-        header(header::ORIGIN.as_str()),
-        header(header::HOST.as_str()),
-    ) {
+    match (header(request, "origin"), header(request, "host")) {
         (Some(origin), Some(host)) => {
             let origin_host = origin
                 .strip_prefix("https://")

@@ -1,3 +1,5 @@
+use std::{cell::RefCell, io, sync::Once};
+
 use axum::{
     Router,
     body::{Body, to_bytes},
@@ -6,8 +8,53 @@ use axum::{
 };
 use sqlx::PgPool;
 use tower::ServiceExt;
+use tracing_subscriber::fmt::format::FmtSpan;
 
 use crate::{app, auth};
+
+thread_local! {
+    /// What the current test has logged. Every test runs on a thread of its
+    /// own, so this is one buffer per test.
+    static LOGS: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+}
+
+struct ThreadLogs;
+
+impl io::Write for ThreadLogs {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        LOGS.with_borrow_mut(|logs| logs.extend_from_slice(bytes));
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+/// Starts collecting everything this test logs, at every level.
+///
+/// The subscriber is installed once for the whole test run, not per test:
+/// one that exists on a single thread makes tracing skip spans and events
+/// at random while other tests run beside it.
+fn capture_logs() {
+    static INSTALL: Once = Once::new();
+    INSTALL.call_once(|| {
+        tracing_subscriber::fmt()
+            .with_max_level(tracing::Level::TRACE)
+            .with_span_events(FmtSpan::CLOSE)
+            .with_ansi(false)
+            .with_writer(|| ThreadLogs)
+            .init();
+        // Code that already ran on other threads decided nothing was
+        // listening. Make it ask again.
+        tracing::callsite::rebuild_interest_cache();
+    });
+    LOGS.with_borrow_mut(Vec::clear);
+}
+
+fn captured_logs() -> String {
+    LOGS.with_borrow(|logs| String::from_utf8_lossy(logs).into_owned())
+}
 
 async fn send(app: &Router, request: Request<Body>) -> Response {
     app.clone().oneshot(request).await.unwrap()
@@ -121,16 +168,33 @@ async fn signup_does_not_exist_when_disabled(pool: PgPool) {
 // password check at a time, so two such tests would refuse each other.
 #[sqlx::test]
 async fn login_rejects_a_wrong_password_and_accepts_the_right_one(pool: PgPool) {
-    auth::create_user(&pool, "andre", "pw").await.unwrap();
+    auth::create_user(&pool, "quiet-user", "right-horse-battery")
+        .await
+        .unwrap();
     let app = app(pool, true);
-    let wrong = send(&app, post("/login", "username=andre&password=nope", None)).await;
+    capture_logs();
+
+    let form = "username=quiet-user&password=wrong-horse-battery";
+    let wrong = send(&app, post("/login", form, None)).await;
     assert!(body_text(wrong).await.contains("Invalid credentials"));
-    let right = send(&app, post("/login", "username=andre&password=pw", None)).await;
+
+    let form = "username=quiet-user&password=right-horse-battery";
+    let right = send(&app, post("/login", form, None)).await;
     assert_eq!(right.status(), StatusCode::SEE_OTHER);
     assert_eq!(location(&right), "/");
     let cookie = session_cookie(&right);
     let index = send(&app, get("/", Some(&cookie))).await;
     assert_eq!(index.status(), StatusCode::OK);
+
+    // Both attempts are logged, without the username, either password or
+    // the session token.
+    let logs = captured_logs();
+    assert!(logs.contains("login failed"));
+    assert!(logs.contains("login succeeded"));
+    let token = cookie.strip_prefix("session=").unwrap();
+    for secret in ["quiet-user", "wrong-horse", "right-horse", token] {
+        assert!(!logs.contains(secret), "{secret} is in the logs:\n{logs}");
+    }
 }
 
 #[sqlx::test]
@@ -559,4 +623,59 @@ async fn the_offline_page_needs_no_login(pool: PgPool) {
     let response = send(&app, get("/offline", None)).await;
     assert_eq!(response.status(), StatusCode::OK);
     assert!(body_text(response).await.contains("You are offline"));
+}
+
+#[sqlx::test]
+async fn every_response_carries_a_request_id(pool: PgPool) {
+    let app = app(pool, true);
+    let first = send(&app, get("/login", None)).await;
+    let second = send(&app, get("/login", None)).await;
+    let id = |response: &Response| {
+        response.headers()["x-request-id"]
+            .to_str()
+            .unwrap()
+            .to_string()
+    };
+    assert_eq!(id(&first).len(), 36);
+    assert_ne!(id(&first), id(&second));
+}
+
+#[sqlx::test]
+async fn logs_identify_the_request_and_the_user_but_hold_no_secrets(pool: PgPool) {
+    let app = app(pool, true);
+    capture_logs();
+
+    let form =
+        "username=quiet-user&password=right-horse-battery&confirm_password=right-horse-battery";
+    let response = send(&app, post("/signup", form, None)).await;
+    let cookie = session_cookie(&response);
+    let id = add_task_via_form(&app, &cookie, "Buy a surprise gift").await;
+    let form = "text=Wrap+the+surprise+gift";
+    send(
+        &app,
+        post(&format!("/tasks/{id}/rephrase"), form, Some(&cookie)),
+    )
+    .await;
+    send(&app, post("/logout", "", Some(&cookie))).await;
+
+    let logs = captured_logs();
+
+    // What should be there: one line per request with its route, the user
+    // once known, and the spans around the queries.
+    assert!(logs.contains("account created"));
+    assert!(logs.contains(r#"route="/tasks/{id}/rephrase""#));
+    assert!(logs.contains(&format!("rephrase_task{{task_id={id}}}")));
+    assert!(logs.contains("list_tasks{status=Active}"));
+    let page_line = logs
+        .lines()
+        .find(|line| line.contains(r#"route="/""#) && line.contains("status=200"))
+        .expect("no log line for the task page");
+    assert!(page_line.contains("request_id="));
+    assert!(page_line.contains("user_id="));
+
+    // What must never be there.
+    let token = cookie.strip_prefix("session=").unwrap();
+    for secret in ["quiet-user", "right-horse", "surprise", token] {
+        assert!(!logs.contains(secret), "{secret} is in the logs:\n{logs}");
+    }
 }

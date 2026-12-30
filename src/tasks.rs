@@ -28,6 +28,7 @@ pub struct Task {
     pub completed_at: Option<OffsetDateTime>,
 }
 
+#[tracing::instrument(level = "debug", skip_all)]
 pub async fn add_task(pool: &PgPool, user_id: Uuid, text: &str) -> sqlx::Result<Uuid> {
     sqlx::query_scalar!(
         "insert into tasks (user_id, text, position)
@@ -44,6 +45,7 @@ pub async fn add_task(pool: &PgPool, user_id: Uuid, text: &str) -> sqlx::Result<
     .await
 }
 
+#[tracing::instrument(level = "debug", skip_all, fields(status = ?status))]
 pub async fn list_tasks(
     pool: &PgPool,
     user_id: Uuid,
@@ -72,6 +74,7 @@ pub async fn list_tasks(
 
 /// Active -> dotted. Returns false when the task is missing, belongs to
 /// someone else, or is not active.
+#[tracing::instrument(level = "debug", skip_all, fields(task_id= %id))]
 pub async fn dot_task(pool: &PgPool, user_id: Uuid, id: Uuid) -> sqlx::Result<bool> {
     let result = sqlx::query!(
         "update tasks set status = 'dotted', dotted_at = now(), updated_at = now()
@@ -86,6 +89,7 @@ pub async fn dot_task(pool: &PgPool, user_id: Uuid, id: Uuid) -> sqlx::Result<bo
 }
 
 /// Dotted -> active
+#[tracing::instrument(level = "debug", skip_all, fields(task_id= %id))]
 pub async fn undot_task(pool: &PgPool, user_id: Uuid, id: Uuid) -> sqlx::Result<bool> {
     let result = sqlx::query!(
         "update tasks set status = 'active', dotted_at = null, updated_at = now()
@@ -100,6 +104,7 @@ pub async fn undot_task(pool: &PgPool, user_id: Uuid, id: Uuid) -> sqlx::Result<
 }
 
 /// Active or dotted -> completed.
+#[tracing::instrument(level = "debug", skip_all, fields(task_id= %id))]
 pub async fn complete_task(pool: &PgPool, user_id: Uuid, id: Uuid) -> sqlx::Result<bool> {
     let result = sqlx::query!(
         "update tasks set status = 'completed', completed_at = now(), updated_at = now()
@@ -114,6 +119,7 @@ pub async fn complete_task(pool: &PgPool, user_id: Uuid, id: Uuid) -> sqlx::Resu
 }
 
 /// Active or dotted -> deleted. The row is kept.
+#[tracing::instrument(level = "debug", skip_all, fields(task_id= %id))]
 pub async fn delete_task(pool: &PgPool, user_id: Uuid, id: Uuid) -> sqlx::Result<bool> {
     let result = sqlx::query!(
         "update tasks set status = 'deleted', updated_at = now()
@@ -128,6 +134,7 @@ pub async fn delete_task(pool: &PgPool, user_id: Uuid, id: Uuid) -> sqlx::Result
 }
 
 /// Changes the text of an active or dotted task.
+#[tracing::instrument(level = "debug", skip_all, fields(task_id= %id))]
 pub async fn rephrase_task(
     pool: &PgPool,
     user_id: Uuid,
@@ -151,6 +158,7 @@ pub async fn rephrase_task(
 /// Completes a task and adds a new one with `new_text`, linked to the
 /// original through `parent_id`. Both happen or neither does.
 /// Returns the new task's id, or None when the original cannot be completed.
+#[tracing::instrument(level = "debug", skip_all, fields(task_id= %id))]
 pub async fn reenter_task(
     pool: &PgPool,
     user_id: Uuid,
@@ -166,7 +174,7 @@ pub async fn reenter_task(
         id,
         user_id
     )
-    .execute(pool)
+    .execute(&mut *tx)
     .await?;
 
     if completed.rows_affected() != 1 {
@@ -195,6 +203,7 @@ pub async fn reenter_task(
 }
 
 /// Moves every dotted task back to active. Returns how many changed.
+#[tracing::instrument(level = "debug", skip_all)]
 pub async fn undot_all(pool: &PgPool, user_id: Uuid) -> sqlx::Result<u64> {
     let result = sqlx::query!(
         "update tasks

@@ -61,15 +61,16 @@ pub async fn signup(
             return signup_error(ui, username, ui.t.username_taken);
         }
         Err(CreateUserError::Other(err)) => {
-            tracing::error!("could not create user: {err}");
+            tracing::error!(error = %format_args!("{err:#}"), "could not create user");
             return signup_error(ui, username, ui.t.signup_failed);
         }
     };
+    tracing::info!(%user_id, "account created");
 
     match auth::create_session(&pool, user_id).await {
         Ok(token) => (jar.add(auth::session_cookie(token)), Redirect::to("/")).into_response(),
         Err(err) => {
-            tracing::error!("could not create session: {err}");
+            tracing::error!(error = %err, "could not create session");
             signup_error(ui, username, ui.t.signup_failed)
         }
     }
@@ -125,6 +126,7 @@ pub async fn login(
     // Only one password check runs at a time. If one is already running,
     // refuse right away instead of queueing.
     let Ok(_slot) = LOGIN_SLOT.try_acquire() else {
+        tracing::warn!("login throttled");
         let page = login_error(ui, username, ui.t.too_many_attempts);
         return (StatusCode::TOO_MANY_REQUESTS, page).into_response();
     };
@@ -132,20 +134,26 @@ pub async fn login(
     let user_id = match auth::check_credentials(&pool, username, &form.password).await {
         Ok(Some(id)) => id,
         Ok(None) => {
+            // The username is left out on purpose: people type their
+            // password into that field by mistake.
+            tracing::warn!("login failed");
             // Hold the slot a little longer after a wrong guess
             tokio::time::sleep(FAILED_LOGIN_DELAY).await;
             return login_error(ui, username, ui.t.invalid_credentials);
         }
         Err(err) => {
-            tracing::error!("could not check credentials: {err}");
+            tracing::error!(error = %err, "could not check credentials");
             return login_error(ui, username, ui.t.sign_in_failed);
         }
     };
 
     match auth::create_session(&pool, user_id).await {
-        Ok(token) => (jar.add(auth::session_cookie(token)), Redirect::to("/")).into_response(),
+        Ok(token) => {
+            tracing::info!(%user_id, "login succeeded");
+            (jar.add(auth::session_cookie(token)), Redirect::to("/")).into_response()
+        }
         Err(err) => {
-            tracing::error!("could not create session: {err}");
+            tracing::error!(error = %err, "could not create session");
             login_error(ui, username, ui.t.sign_in_failed)
         }
     }
@@ -164,7 +172,7 @@ pub async fn logout(State(pool): State<PgPool>, jar: CookieJar) -> Response {
     if let Some(cookie) = jar.get(auth::SESSION_COOKIE)
         && let Err(err) = auth::delete_session(&pool, cookie.value()).await
     {
-        tracing::error!("could not delete session: {err}");
+        tracing::error!(error = %err, "could not delete session");
     }
     let jar = jar.remove(Cookie::build(auth::SESSION_COOKIE).path("/"));
     (jar, Redirect::to("/login")).into_response()

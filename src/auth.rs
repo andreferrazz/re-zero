@@ -10,6 +10,7 @@ use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 use uuid::Uuid;
 
+#[tracing::instrument(level = "debug", skip_all)]
 pub fn hash_password(password: &str) -> anyhow::Result<String> {
     let hash = Argon2::default()
         .hash_password(password.as_bytes())
@@ -18,6 +19,7 @@ pub fn hash_password(password: &str) -> anyhow::Result<String> {
     Ok(hash.to_string())
 }
 
+#[tracing::instrument(level = "debug", skip_all)]
 pub fn verify_password(password: &str, hash: &str) -> bool {
     let Ok(parsed) = PasswordHash::new(hash) else {
         return false;
@@ -34,6 +36,7 @@ pub enum CreateUserError {
     Other(anyhow::Error),
 }
 
+#[tracing::instrument(level = "debug", skip_all)]
 pub async fn create_user(
     pool: &PgPool,
     username: &str,
@@ -71,6 +74,7 @@ fn hash_token(token: &str) -> Vec<u8> {
     Sha256::digest(token.as_bytes()).to_vec()
 }
 
+#[tracing::instrument(level = "debug", skip_all)]
 pub async fn create_session(pool: &PgPool, user_id: Uuid) -> sqlx::Result<String> {
     let token = new_token();
     let token_hash = hash_token(&token);
@@ -86,6 +90,7 @@ pub async fn create_session(pool: &PgPool, user_id: Uuid) -> sqlx::Result<String
     Ok(token)
 }
 
+#[tracing::instrument(level = "debug", skip_all)]
 pub async fn find_session_user(pool: &PgPool, token: &str) -> sqlx::Result<Option<User>> {
     let token_hash = hash_token(token);
 
@@ -101,6 +106,7 @@ pub async fn find_session_user(pool: &PgPool, token: &str) -> sqlx::Result<Optio
     .await
 }
 
+#[tracing::instrument(level = "debug", skip_all)]
 pub async fn delete_session(pool: &PgPool, token: &str) -> sqlx::Result<()> {
     let token_hash = hash_token(token);
 
@@ -111,6 +117,7 @@ pub async fn delete_session(pool: &PgPool, token: &str) -> sqlx::Result<()> {
     Ok(())
 }
 
+#[tracing::instrument(level = "debug", skip_all)]
 pub async fn delete_expired_sessions(pool: &PgPool) -> sqlx::Result<u64> {
     let result = sqlx::query!("delete from sessions where expires_at <= now()")
         .execute(pool)
@@ -151,16 +158,20 @@ where
         };
 
         match find_session_user(&pool, cookie.value()).await {
-            Ok(Some(user)) => Ok(CurrentUser(user)),
+            Ok(Some(user)) => {
+                tracing::Span::current().record("user_id", tracing::field::display(user.id));
+                Ok(CurrentUser(user))
+            }
             Ok(None) => Err(Redirect::to("/login")),
             Err(err) => {
-                tracing::error!("session lookup failed: {err}");
+                tracing::error!(error = %err, "session lookup failed");
                 Err(Redirect::to("/login"))
             }
         }
     }
 }
 
+#[tracing::instrument(level = "debug", skip_all)]
 pub async fn check_credentials(
     pool: &PgPool,
     username: &str,
